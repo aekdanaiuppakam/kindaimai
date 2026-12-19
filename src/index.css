@@ -3825,3 +3825,317 @@ input {
     display: none;
   }
 }
+
+/* ======================================================
+   Visual 4-Slide How-to Guide Modal
+   ====================================================== */
+.howto-trigger-btn {
+  padding: 7px 11px;
+}
+
+.howto-modal-card {
+  max-width: 470px;
+  padding: 20px 22px 20px;
+  text-align: left;
+}
+
+.howto-top-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 14px;
+}
+
+.howto-close-inline {
+  position: static;
+}
+
+.howto-step-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 4px 11px;
+  border-radius: 999px;
+  background: var(--primary-tint);
+  color: var(--primary);
+  border: 1px solid #fbd3ba;
+  font-size: 0.74rem;
+  font-weight: 700;
+}
+
+.howto-body {
+  animation: tabFadeIn 0.2s ease;
+}
+
+.howto-visual {
+  padding: 15px 14px;
+  border-radius: 18px;
+  background: var(--surface-subtle);
+  border: 1px solid var(--border);
+  margin-bottom: 16px;
+}
+
+.howto-visual-caption {
+  font-size: 0.76rem;
+  color: var(--text-secondary);
+  text-align: center;
+  margin-bottom: 10px;
+}
+
+.howto-formula-row,
+.howto-checkin-flow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  margin-bottom: 10px;
+}
+
+.howto-mini-box,
+.howto-flow-step {
+  flex: 1;
+  min-width: 0;
+  padding: 9px 6px;
+  border-radius: 12px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  text-align: center;
+}
+
+.howto-mini-box.highlight-safe,
+.howto-flow-step.highlight-safe {
+  background: var(--safe-bg);
+  border-color: var(--safe-border);
+  color: var(--safe);
+}
+
+.howto-mini-label,
+.howto-flow-step span {
+  font-size: 0.67rem;
+  color: var(--text-muted);
+  font-weight: 600;
+}
+
+.howto-mini-box strong,
+.howto-flow-step strong {
+  font-size: 0.96rem;
+  font-weight: 800;
+  color: var(--text);
+}
+
+.howto-mini-box.highlight-safe strong,
+.howto-flow-step.highlight-safe strong {
+  color: var(--safe);
+}
+
+.howto-op {
+  font-size: 0.95rem;
+  font-weight: 700;
+  color: var(--text-muted);
+  flex-shrink: 0;
+}
+
+.howto-floor-pill {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 8px 10px;
+  border-radius: 11px;
+  background: var(--surface);
+  border: 1px dashed var(--safe-border);
+  font-size: 0.74rem;
+  color: var(--text-secondary);
+}
+
+.howto-compare-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+
+.howto-mode-box {
+  padding: 11px;
+  border-radius: 14px;
+  background: var(--surface);
+  border: 1.5px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.howto-mode-box.mission {
+  border-color: #f8cba9;
+  background: var(--primary-tint);
+}
+
+.howto-mode-box.spread {
+  border-color: var(--safe-border);
+  background: var(--safe-bg);
+}
+
+.howto-mode-head {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 0.73rem;
+  font-weight: 700;
+  color: var(--text);
+}
+
+.howto-mode-num {
+  font-size: 1.15rem;
+  font-weight: 800;
+  color: var(--text);
+}
+
+.howto-mode-box.mission .howto-mode-num {
+  color: var(--primary);
+}
+
+.howto-mode-box.spread .howto-mode-num {
+  color: var(--safe);
+}
+
+.howto-mode-sub {
+  font-size: 0.71rem;
+  line-height: 1.4;
+  color: var(--text-secondary);
+}
+
+.howto-mini-tags {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.howto-mini-tags span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 10px;
+  border-radius: 10px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  font-size: 0.73rem;
+  font-weight: 600;
+  color: var(--text-secondary);
+}
+
+.howto-cat-lineup {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 4px;
+  margin-bottom: 10px;
+}
+
+.howto-cat-mini {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding: 6px 2px;
+  border-radius: 12px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+}
+
+.howto-cat-mini .cat-svg {
+  width: 58px;
+  height: 52px;
+}
+
+.howto-cat-mini span {
+  font-size: 0.65rem;
+  font-weight: 700;
+  color: var(--text-secondary);
+  white-space: nowrap;
+}
+
+.howto-title {
+  margin: 0 0 8px;
+  font-size: 1.08rem;
+  font-weight: 700;
+  color: var(--text);
+}
+
+.howto-list {
+  margin: 0;
+  padding-left: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  font-size: 0.82rem;
+  color: var(--text-secondary);
+  line-height: 1.55;
+}
+
+.howto-dots {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  margin: 16px 0 14px;
+}
+
+.howto-dot {
+  width: 8px;
+  height: 8px;
+  padding: 0;
+  border: none;
+  border-radius: 999px;
+  background: var(--border-strong);
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.howto-dot.active {
+  width: 24px;
+  background: var(--primary);
+}
+
+.howto-footer {
+  display: grid;
+  grid-template-columns: 1fr 1.4fr;
+  gap: 10px;
+}
+
+.howto-nav-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  min-height: 44px;
+}
+
+[data-theme='dark'] .howto-step-pill {
+  border-color: rgba(240, 131, 79, 0.35);
+}
+
+[data-theme='dark'] .howto-mode-box.mission {
+  border-color: rgba(240, 131, 79, 0.4);
+}
+
+@media (max-width: 480px) {
+  .howto-modal-card {
+    padding: 18px 16px;
+  }
+
+  .howto-compare-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .howto-cat-mini .cat-svg {
+    width: 48px;
+    height: 44px;
+  }
+
+  .howto-trigger-btn {
+    width: 34px;
+    height: 34px;
+    padding: 0;
+    justify-content: center;
+  }
+}

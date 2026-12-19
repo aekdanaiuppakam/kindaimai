@@ -13,7 +13,8 @@ import {
   Sun,
   Moon,
   Volume2,
-  VolumeX
+  VolumeX,
+  HelpCircle
 } from 'lucide-react';
 import CatMascotCard from './components/CatMascotCard.jsx';
 import BudgetSetupCard from './components/BudgetSetupCard.jsx';
@@ -26,6 +27,7 @@ import AuthModal from './components/AuthModal.jsx';
 import ConfirmResetModal from './components/ConfirmResetModal.jsx';
 import WardrobeModal from './components/WardrobeModal.jsx';
 import ShareCardModal from './components/ShareCardModal.jsx';
+import HowToModal from './components/HowToModal.jsx';
 import ConfettiBurst from './components/ConfettiBurst.jsx';
 import {
   simulateTreat,
@@ -89,6 +91,7 @@ export default function App() {
   const [resetModalOpen, setResetModalOpen] = useState(false);
   const [wardrobeOpen, setWardrobeOpen] = useState(false);
   const [shareCardOpen, setShareCardOpen] = useState(false);
+  const [howToOpen, setHowToOpen] = useState(false);
   const [confettiId, setConfettiId] = useState(0);
   const [authUser, setAuthUser] = useState(null);
   const [syncStatus, setSyncStatus] = useState('local'); // 'local' | 'loading' | 'saving' | 'synced' | 'error'
@@ -385,6 +388,25 @@ export default function App() {
     } else {
       showToast('ปิดเสียงเอฟเฟกต์แล้ว 🔇', 2000);
     }
+  };
+
+  const handleTryShabuFromHowTo = () => {
+    playSound('pop', soundEnabled);
+    setHowToOpen(false);
+    setPreferActualMascot(false);
+    setLockMode('countdown');
+    setAppState((prev) => ({
+      ...prev,
+      treatDraft: {
+        emoji: '🍲',
+        name: 'ชาบู',
+        cost: 400,
+        daysUntil: Math.min(8, prev.budget.daysLeft),
+        replaceDayMeal: false
+      }
+    }));
+    setMobileTab('simulate');
+    showToast('ลองเลื่อนแถบราคาหรือจำนวนวันดูอารมณ์น้องส้มได้เลย! 🍲');
   };
 
   const handleSelectAccessory = (accId) => {
@@ -958,6 +980,20 @@ export default function App() {
           <div className="topbar-actions">
             <button
               type="button"
+              className="icon-btn howto-trigger-btn"
+              onClick={() => {
+                playSound('pop', soundEnabled);
+                setHowToOpen(true);
+              }}
+              title="วิธีใช้งาน กินได้มั้ย?"
+              aria-label="วิธีใช้งาน"
+            >
+              <HelpCircle size={15} />
+              <span className="btn-label-desktop">วิธีใช้</span>
+            </button>
+
+            <button
+              type="button"
               className="circle-icon-btn"
               onClick={handleToggleSound}
               title={soundEnabled ? 'ปิดเสียงเอฟเฟกต์' : 'เปิดเสียงเอฟเฟกต์'}
@@ -1154,6 +1190,10 @@ export default function App() {
         <div className="app-footer-inner">
           <span>กินได้มั้ย? (KinDaiMai) • วางแผนงบค่ากินกับน้องส้ม</span>
           <div className="footer-links">
+            <button type="button" className="footer-action" onClick={() => setHowToOpen(true)}>
+              วิธีใช้
+            </button>
+            <span aria-hidden="true">•</span>
             <button type="button" className="footer-action" onClick={() => setShareCardOpen(true)}>
               การ์ดแชร์
             </button>
@@ -1238,6 +1278,12 @@ export default function App() {
         defaultDark={theme === 'dark'}
         onClose={() => setShareCardOpen(false)}
         onShared={(msg) => showToast(msg)}
+      />
+
+      <HowToModal
+        open={howToOpen}
+        onClose={() => setHowToOpen(false)}
+        onTryShabu={handleTryShabuFromHowTo}
       />
     </div>
   );
