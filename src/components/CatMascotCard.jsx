@@ -1,0 +1,188 @@
+import React from 'react';
+import { Heart, Eye, ArrowRight, AlertTriangle } from 'lucide-react';
+import OrangeCatSvg from './OrangeCatSvg.jsx';
+import { formatBaht } from '../utils/calculator';
+
+export default function CatMascotCard({
+  mascot,
+  budget,
+  activePlan,
+  hasSimulatorTreat,
+  preferActual,
+  compact = false,
+  onTogglePreferActual,
+  onPetCat
+}) {
+  const {
+    mood,
+    meta,
+    speech,
+    sourceLabel,
+    isPreview,
+    thoughtEmoji,
+    thoughtText,
+    dailyAmount
+  } = mascot;
+
+  const firstSeg = activePlan.segments[0];
+  const normalSeg = activePlan.segments.find((s) => s.type === 'normal');
+  const showActualMissionSplit = !isPreview && activePlan.hasActiveMission && firstSeg;
+
+  if (compact) {
+    return (
+      <section
+        className={`card mascot-card mascot-compact mascot-mood-${mood}`}
+        aria-label="น้องส้มสรุปอารมณ์แบบย่อ"
+      >
+        <div className="mascot-compact-row">
+          <button
+            type="button"
+            className="mascot-compact-avatar"
+            onClick={onPetCat}
+            aria-label="ลูบหัวน้องส้ม"
+          >
+            <OrangeCatSvg mood={mood} />
+          </button>
+
+          <div className="mascot-compact-info">
+            <div className="mascot-compact-top">
+              <span className={`mascot-mood-pill mood-${mood}`}>
+                <span>{meta.emoji}</span>
+                <span>{meta.label}</span>
+              </span>
+              {hasSimulatorTreat && (
+                <button
+                  type="button"
+                  className={`mascot-source-btn ${isPreview ? 'is-preview' : ''}`}
+                  onClick={onTogglePreferActual}
+                >
+                  <Eye size={11} />
+                  <span>{isPreview ? 'จำลองสด' : 'งบจริง'}</span>
+                </button>
+              )}
+            </div>
+            <div className={`mascot-compact-num num mood-${mood}`}>
+              {formatBaht(dailyAmount)}
+              <span>฿ / วัน</span>
+            </div>
+            <p className="mascot-compact-speech">{speech}</p>
+          </div>
+        </div>
+      </section>
+    );
+  }
+
+  return (
+    <section
+      className={`card mascot-card mascot-hero mascot-mood-${mood}`}
+      aria-label="น้องส้มและสรุปงบต่อวัน"
+    >
+      <div className="mascot-header">
+        <div className="mascot-title-row">
+          <span className="mascot-eyebrow">{sourceLabel}</span>
+          <span className={`mascot-mood-pill mood-${mood}`}>
+            <span>{meta.emoji}</span>
+            <span>{meta.label}</span>
+          </span>
+        </div>
+
+        {hasSimulatorTreat && (
+          <button
+            type="button"
+            className={`mascot-source-btn ${isPreview ? 'is-preview' : ''}`}
+            onClick={onTogglePreferActual}
+            title="สลับดูอารมณ์น้องส้มระหว่างช่องจำลองกับงบจริง"
+          >
+            <Eye size={12} />
+            <span>{isPreview ? 'จำลองสด' : 'งบจริง'}</span>
+          </button>
+        )}
+      </div>
+
+      <div className="mascot-hero-grid">
+        <div className="mascot-hero-left">
+          <div className={`mascot-hero-amount num mood-${mood}`}>
+            {formatBaht(dailyAmount)}
+            <span>฿/วัน</span>
+          </div>
+
+          {showActualMissionSplit ? (
+            <div className="mascot-split-pills">
+              <span className="split-pill mission num">
+                {firstSeg.days} วันนี้ {formatBaht(firstSeg.dailyBudget)}฿
+              </span>
+              {normalSeg && (
+                <>
+                  <ArrowRight size={12} color="#9a9088" />
+                  <span className="split-pill normal num">
+                    อีก {normalSeg.days} วัน {formatBaht(normalSeg.dailyBudget)}฿
+                  </span>
+                </>
+              )}
+            </div>
+          ) : (
+            <p className="mascot-hero-sub">
+              {isPreview
+                ? `จำลองจากงบ ${formatBaht(budget.remainingBudget)} ฿ • เหลือ ${budget.daysLeft} วัน`
+                : activePlan.totalCost > 0
+                  ? activePlan.spreadTotal > 0
+                    ? `หักมื้อพิเศษถัวเฉลี่ย ${formatBaht(activePlan.spreadTotal)} ฿ แล้ว`
+                    : `เก็บเงินให้มื้อพิเศษครบแล้ว (${formatBaht(activePlan.totalCost)} ฿)`
+                  : `จาก ${formatBaht(budget.remainingBudget)} ฿ หาร ${budget.daysLeft} วันที่เหลือ`}
+            </p>
+          )}
+        </div>
+
+        <button
+          type="button"
+          className="mascot-stage-btn"
+          onClick={onPetCat}
+          title="จิ้มลูบหัวน้องส้มเพื่อรับกำลังใจ!"
+          aria-label="ลูบหัวน้องส้ม"
+        >
+          {thoughtEmoji && (
+            <div className="mascot-thought-bubble" aria-hidden="true">
+              <span className="thought-emoji">{thoughtEmoji}</span>
+              {thoughtText && <span className="thought-text">{thoughtText}</span>}
+            </div>
+          )}
+
+          <OrangeCatSvg mood={mood} />
+
+          <span className="mascot-pet-hint" aria-hidden="true">
+            <Heart size={10} /> ลูบหัวน้องส้ม
+          </span>
+        </button>
+      </div>
+
+      <div className={`mascot-speech mood-${mood}`}>
+        <p className="mascot-speech-text">{speech}</p>
+      </div>
+
+      <div className="mascot-meter-block">
+        <div className="mascot-meter-top">
+          <span>อารมณ์กระเป๋าตังค์</span>
+          <span className="num" style={{ fontWeight: 700, color: meta.accent }}>
+            งบกันตาย {formatBaht(budget.survivalFloor)} ฿/วัน
+          </span>
+        </div>
+        <div className="mascot-meter-track">
+          <div
+            className={`mascot-meter-fill mood-${mood}`}
+            style={{ width: `${meta.meterPercent}%` }}
+          />
+        </div>
+      </div>
+
+      {activePlan.isOverReserved && (
+        <div className="over-reserved-banner" role="alert" style={{ marginTop: 12, marginBottom: 0 }}>
+          <AlertTriangle size={15} style={{ flexShrink: 0, marginTop: 2 }} />
+          <span>
+            ยอดมื้อพิเศษที่กันไว้เกินเงินที่เหลืออยู่{' '}
+            <strong className="num">{formatBaht(activePlan.overReservedAmount)} ฿</strong>
+          </span>
+        </div>
+      )}
+    </section>
+  );
+}

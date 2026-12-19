@@ -1,0 +1,181 @@
+/**
+ * Storage adapter for Demo mode (localStorage).
+ * Designed as an isolated module so adding Auth + Cloud DB later only requires
+ * swapping or syncing this adapter.
+ */
+
+const STORAGE_KEY = 'kindaimai_demo_state_v1';
+
+export const NO_TREAT_DRAFT = {
+  emoji: '',
+  name: '',
+  cost: 0,
+  daysUntil: 8,
+  replaceDayMeal: false
+};
+
+export function createDefaultState() {
+  return {
+    budget: {
+      remainingBudget: 3000,
+      daysLeft: 30,
+      survivalFloor: 60
+    },
+    treatDraft: { ...NO_TREAT_DRAFT },
+    plannedTreats: [],
+    dailyLogs: []
+  };
+}
+
+export const DEFAULT_STATE = createDefaultState();
+
+function toFiniteNonNegative(value, fallback) {
+  return typeof value === 'number' && Number.isFinite(value) && value >= 0 ? value : fallback;
+}
+
+function toSafeDays(value, fallback) {
+  if (typeof value === 'number' && Number.isFinite(value) && value >= 1) {
+    return Math.min(365, Math.max(1, Math.floor(value)));
+  }
+  return fallback;
+}
+
+function sanitizeTreatDraft(raw) {
+  if (!raw || typeof raw !== 'object') return { ...NO_TREAT_DRAFT };
+  const cost = toFiniteNonNegative(raw.cost, 0);
+  const name = typeof raw.name === 'string' ? raw.name : '';
+  const emoji = typeof raw.emoji === 'string' ? raw.emoji : '';
+  const daysUntil = toSafeDays(raw.daysUntil, 8);
+  const replaceDayMeal = cost > 0 ? Boolean(raw.replaceDayMeal) : false;
+  return { emoji, name, cost, daysUntil, replaceDayMeal };
+}
+
+function sanitizePlannedTreats(list) {
+  if (!Array.isArray(list)) return [];
+  return list
+    .filter((item) => item && typeof item === 'object' && typeof item.id === 'string')
+    .map((item) => {
+      const cost = toFiniteNonNegative(item.cost, 0);
+      const daysUntil = toSafeDays(item.daysUntil, 1);
+      const mode = item.mode === 'spread' ? 'spread' : 'countdown';
+      const remainingSavingDays =
+        typeof item.remainingSavingDays === 'number' &&
+        Number.isFinite(item.remainingSavingDays) &&
+        item.remainingSavingDays >= 0
+          ? Math.min(365, Math.floor(item.remainingSavingDays))
+          : daysUntil;
+      const savedSoFar =
+        typeof item.savedSoFar === 'number' &&
+        Number.isFinite(item.savedSoFar) &&
+        item.savedSoFar >= 0
+          ? Math.min(cost, item.savedSoFar)
+          : 0;
+      return {
+        id: item.id,
+        emoji: typeof item.emoji === 'string' ? item.emoji : '🍽️',
+        name: typeof item.name === 'string' && item.name.trim() ? item.name.trim() : 'มื้อพิเศษ',
+        cost,
+        daysUntil,
+        remainingSavingDays,
+        savedSoFar,
+        mode,
+        savePerDay: toFiniteNonNegative(item.savePerDay, 0),
+        targetDateLabel: typeof item.targetDateLabel === 'string' ? item.targetDateLabel : '-',
+        replaceDayMeal: Boolean(item.replaceDayMeal)
+      };
+    })
+    .filter((item) => item.cost > 0);
+}
+
+function sanitizeDailyLogs(list) {
+  if (!Array.isArray(list)) return [];
+  return list
+    .filter((item) => item && typeof item === 'object' && typeof item.id === 'string')
+    .map((item) => {
+      const amount = toFiniteNonNegative(item.amount, 0);
+      const deductDay = Boolean(item.deductDay);
+      const treatProgressDeltas = Array.isArray(item.treatProgressDeltas)
+        ? item.treatProgressDeltas
+            .filter((d) => d && typeof d === 'object' && typeof d.id === 'string')
+            .map((d) => ({
+              id: d.id,
+              savedAdded: toFiniteNonNegative(d.savedAdded, 0),
+              daysDeducted:
+                typeof d.daysDeducted === 'number' &&
+                Number.isFinite(d.daysDeducted) &&
+                d.daysDeducted >= 0
+                  ? Math.floor(d.daysDeducted)
+                  : 0
+            }))
+        : [];
+      return {
+        id: item.id,
+        amount,
+        actualAmountDeducted:
+          typeof item.actualAmountDeducted === 'number' &&
+          Number.isFinite(item.actualAmountDeducted) &&
+          item.actualAmountDeducted >= 0
+            ? item.actualAmountDeducted
+            : amount,
+        actualDaysDeducted:
+          typeof item.actualDaysDeducted === 'number' &&
+          Number.isFinite(item.actualDaysDeducted) &&
+          item.actualDaysDeducted >= 0
+            ? Math.floor(item.actualDaysDeducted)
+            : deductDay
+              ? 1
+              : 0,
+        note: typeof item.note === 'string' && item.note.trim() ? item.note.trim() : 'ค่ากินประจำวัน',
+        deductDay,
+        isTreat: Boolean(item.isTreat),
+        expectedDaily: toFiniteNonNegative(item.expectedDaily, 0),
+        savedForTreat: toFiniteNonNegative(item.savedForTreat, 0),
+        treatProgressDeltas,
+        timeLabel: typeof item.timeLabel === 'string' ? item.timeLabel : ''
+      };
+    });
+}
+
+export function loadAppState() {
+  const defaults = createDefaultState();
+  try {
+    const raw = window.localStorage.getItem(STORAGE_KEY);
+    if (!raw) return defaults;
+    const parsed = JSON.parse(raw);
+    return {
+      budget: {
+        remainingBudget: toFiniteNonNegative(
+          parsed?.budget?.remainingBudget,
+          defaults.budget.remainingBudget
+        ),
+        daysLeft: toSafeDays(parsed?.budget?.daysLeft, defaults.budget.daysLeft),
+        survivalFloor: toFiniteNonNegative(
+          parsed?.budget?.survivalFloor,
+          defaults.budget.survivalFloor
+        )
+      },
+      treatDraft: sanitizeTreatDraft(parsed?.treatDraft),
+      plannedTreats: sanitizePlannedTreats(parsed?.plannedTreats),
+      dailyLogs: sanitizeDailyLogs(parsed?.dailyLogs)
+    };
+  } catch {
+    return defaults;
+  }
+}
+
+export function saveAppState(state) {
+  try {
+    window.localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+  } catch {
+    // Ignore storage quota errors in demo mode
+  }
+}
+
+export function resetAppState() {
+  try {
+    window.localStorage.removeItem(STORAGE_KEY);
+  } catch {
+    // Ignore
+  }
+  return createDefaultState();
+}
