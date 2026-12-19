@@ -9,7 +9,8 @@ import {
   Ban,
   X,
   CheckCircle2,
-  Check
+  Check,
+  AlertTriangle
 } from 'lucide-react';
 import { TREAT_PRESETS, formatBaht, formatBahtCeil, formatBahtFloor } from '../utils/calculator';
 
@@ -29,6 +30,11 @@ export default function TreatSimulator({
   const [costText, setCostText] = useState(String(treatDraft.cost));
   const [daysText, setDaysText] = useState(String(simulation.clampedDaysUntil));
   const [focusedField, setFocusedField] = useState(null);
+  const [pendingConfirmLock, setPendingConfirmLock] = useState(false);
+
+  useEffect(() => {
+    setPendingConfirmLock(false);
+  }, [treatDraft.cost, treatDraft.daysUntil, treatDraft.replaceDayMeal, lockMode, resetToken]);
 
   useEffect(() => {
     if (focusedField !== 'cost') {
@@ -132,6 +138,27 @@ export default function TreatSimulator({
 
   const canAdjustDays = simulation.hasTreat && simulation.maxSavingWindow > 1;
   const isCountdownSelected = lockMode !== 'spread';
+  const activeLockGuard = isCountdownSelected
+    ? simulation.countdown.lockGuard
+    : simulation.spread.lockGuard;
+  const activeDailySafe = isCountdownSelected
+    ? simulation.countdown.dailySafe
+    : simulation.spread.dailySafe;
+  const recommendedSafePrice = isCountdownSelected
+    ? simulation.maxSafeTreatForDays
+    : simulation.maxSafeTreatCycle;
+  const isLockBlocked = !simulation.hasTreat || activeLockGuard === 'blocked';
+  const requiresConfirm = simulation.hasTreat && activeLockGuard === 'confirm';
+
+  const handlePrimaryLockClick = () => {
+    if (isLockBlocked) return;
+    if (requiresConfirm && !pendingConfirmLock) {
+      setPendingConfirmLock(true);
+      return;
+    }
+    setPendingConfirmLock(false);
+    onLockTreat();
+  };
 
   const priceFillPct = Math.min(100, Math.max(0, (Math.min(treatDraft.cost, maxSliderPrice) / maxSliderPrice) * 100));
   const daysMax = Math.max(2, simulation.maxSavingWindow);
@@ -524,7 +551,26 @@ export default function TreatSimulator({
                     </div>
 
                     <p className="mode-detail" style={{ marginTop: 6 }}>
-                      {simulation.spread.extraPerDay > 0 ? (
+                      {simulation.spread.dailySafe < 0 ? (
+                        <>
+                          ⚠️ มื้อนี้เกินงบคงเหลือทั้งหมด ทำให้ติดลบ{' '}
+                          <strong className="num">
+                            -{formatBahtCeil(Math.abs(simulation.spread.dailyBudget))} ฿/วัน
+                          </strong>{' '}
+                          ไม่สามารถถัวเฉลี่ยได้
+                        </>
+                      ) : simulation.spread.lockGuard === 'confirm' ? (
+                        <>
+                          ⚠️ มื้อนี้จะทำให้งบเหลือเพียง{' '}
+                          <strong className="num">
+                            {formatBahtFloor(simulation.spread.dailySafe)} ฿/วัน
+                          </strong>{' '}
+                          ต่ำกว่างบขั้นต่ำที่ตั้งไว้ ({formatBaht(budget.survivalFloor)} ฿)
+                          {simulation.maxSafeTreatCycle > 0
+                            ? ` แนะนำลดราคามื้อนี้เหลือไม่เกิน ${formatBaht(simulation.maxSafeTreatCycle)} ฿ นะเหมียว`
+                            : ' แนะนำลดราคาหรือรอรอบถัดไปนะเหมียว'}
+                        </>
+                      ) : simulation.spread.extraPerDay > 0 ? (
                         <>
                           ถูกกว่างบต่อวันปกติ! เหลืองบเพิ่มวันละ{' '}
                           <strong className="num">+{formatBahtFloor(simulation.spread.extraPerDay)} ฿</strong>{' '}
@@ -675,14 +721,133 @@ export default function TreatSimulator({
         </>
       )}
 
+      {/* Blocked Negative Plan Recovery Box */}
+      {simulation.hasTreat && activeLockGuard === 'blocked' && (
+        <div className="lock-guard-box is-blocked" role="alert">
+          <div className="lock-guard-head">
+            <AlertTriangle size={16} />
+            <strong>
+              {!simulation.canAffordAtAll
+                ? `งบคงเหลือไม่พอสำหรับมื้อนี้ (${formatBahtFloor(simulation.availableBudget)} ฿)`
+                : `แผนนี้ทำให้งบติดลบ (${formatBahtFloor(activeDailySafe)} ฿/วัน) จึงล็อกไม่ได้`}
+            </strong>
+          </div>
+          <p className="lock-guard-desc">
+            เลือกทางเลือกที่ทำได้จริงด้านล่าง เพื่อให้ระบบปรับแผนให้อัตโนมัติทันที:
+          </p>
+          <div className="lock-guard-actions">
+            {simulation.smart.fitsThisCycle && simulation.smart.recommendedDays && (
+              <button
+                type="button"
+                className="guard-fix-btn"
+                onClick={() => {
+                  onChangeLockMode('countdown');
+                  onChangeDraft({ ...treatDraft, daysUntil: simulation.smart.recommendedDays });
+                }}
+              >
+                เลื่อนเป็นรอ {simulation.smart.recommendedDays} วัน (ไม่ต่ำกว่างบกันตาย)
+              </button>
+            )}
+            {simulation.maxSafeTreatCycle > 0 && (
+              <button
+                type="button"
+                className="guard-fix-btn"
+                onClick={() => {
+                  onChangeLockMode('spread');
+                  onChangeDraft({ ...treatDraft, cost: simulation.maxSafeTreatCycle });
+                }}
+              >
+                ลดราคาเป็น {formatBaht(simulation.maxSafeTreatCycle)} ฿ + ถัวทั้งเดือน ({formatBaht(budget.survivalFloor)} ฿/วัน)
+              </button>
+            )}
+            {isCountdownSelected &&
+              simulation.maxSafeTreatForDays > 0 &&
+              simulation.maxSafeTreatForDays < treatDraft.cost && (
+                <button
+                  type="button"
+                  className="guard-fix-btn"
+                  onClick={() => {
+                    onChangeLockMode('countdown');
+                    onChangeDraft({ ...treatDraft, cost: simulation.maxSafeTreatForDays });
+                  }}
+                >
+                  ลดราคาเป็น {formatBaht(simulation.maxSafeTreatForDays)} ฿ (กินใน {simulation.clampedDaysUntil} วันได้)
+                </button>
+              )}
+            {isCountdownSelected && simulation.spread.dailySafe >= 0 && (
+              <button
+                type="button"
+                className="guard-fix-btn secondary"
+                onClick={() => onChangeLockMode('spread')}
+              >
+                สลับดูโหมดถัวทั้งเดือน ({formatBahtFloor(simulation.spread.dailySafe)} ฿/วัน)
+              </button>
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* Below-Survival-Floor 2-Step Confirmation Box */}
+      {pendingConfirmLock && requiresConfirm && (
+        <div className="lock-guard-box is-confirm" role="alertdialog" aria-label="ยืนยันล็อกแผนต่ำกว่างบกันตาย">
+          <div className="lock-guard-head">
+            <AlertTriangle size={16} />
+            <strong>ยืนยันล็อกแผนที่ต่ำกว่างบกันตาย?</strong>
+          </div>
+          <p className="lock-guard-desc">
+            แผนนี้จะทำให้งบเหลือเพียง{' '}
+            <strong className="num">{formatBahtFloor(activeDailySafe)} ฿/วัน</strong>{' '}
+            ซึ่งต่ำกว่างบกันตายที่คุณตั้งไว้ ({formatBaht(budget.survivalFloor)} ฿/วัน)
+            {recommendedSafePrice > 0 && (
+              <>
+                {' '}แนะนำลดราคามื้อนี้ไม่เกิน{' '}
+                <strong className="num">{formatBaht(recommendedSafePrice)} ฿</strong> นะเหมียว
+              </>
+            )}
+          </p>
+          <div className="lock-guard-actions">
+            {recommendedSafePrice > 0 && (
+              <button
+                type="button"
+                className="guard-fix-btn"
+                onClick={() => {
+                  setPendingConfirmLock(false);
+                  onChangeDraft({ ...treatDraft, cost: recommendedSafePrice });
+                }}
+              >
+                ปรับเป็น {formatBaht(recommendedSafePrice)} ฿ แทน (ปลอดภัย)
+              </button>
+            )}
+            <button
+              type="button"
+              className="guard-fix-btn secondary"
+              onClick={() => setPendingConfirmLock(false)}
+            >
+              ยกเลิก
+            </button>
+            <button
+              type="button"
+              className="guard-fix-btn danger"
+              onClick={handlePrimaryLockClick}
+            >
+              ยืนยันล็อกแผนนี้เลย
+            </button>
+          </div>
+        </div>
+      )}
+
       {/* Lock Treat CTA */}
       <div className="cta-row">
         <div style={{ fontSize: '0.82rem', color: 'var(--text-secondary)' }}>
           {!simulation.hasTreat ? (
             <span>ตอนนี้คำนวณแบบไม่มีมื้อพิเศษ</span>
-          ) : !simulation.canAffordAtAll ? (
+          ) : activeLockGuard === 'blocked' ? (
             <span style={{ color: 'var(--danger)', fontWeight: 600 }}>
-              ราคามื้อนี้เกินงบที่เหลืออยู่ ({formatBahtFloor(simulation.availableBudget)} ฿)
+              ไม่สามารถล็อกแผนที่งบติดลบได้ กรุณาปรับราคา เพิ่มวันเก็บ หรือเลือกทางออกด้านบน
+            </span>
+          ) : activeLockGuard === 'confirm' ? (
+            <span style={{ color: 'var(--tight)', fontWeight: 600 }}>
+              ⚠️ ต่ำกว่างบกันตาย ({formatBahtFloor(activeDailySafe)} ฿/วัน) — กดปุ่มเพื่อตรวจสอบและยืนยัน
             </span>
           ) : isCountdownSelected ? (
             <span>
@@ -702,17 +867,27 @@ export default function TreatSimulator({
 
         <button
           type="button"
-          className="primary-btn"
-          disabled={!simulation.hasTreat || !simulation.canAffordAtAll}
-          onClick={onLockTreat}
+          className={`primary-btn ${requiresConfirm ? 'btn-warn-lock' : ''}`}
+          disabled={isLockBlocked}
+          onClick={handlePrimaryLockClick}
         >
-          <PlusCircle size={18} />
+          {activeLockGuard === 'blocked' && simulation.hasTreat ? (
+            <Ban size={17} />
+          ) : requiresConfirm ? (
+            <AlertTriangle size={17} />
+          ) : (
+            <PlusCircle size={18} />
+          )}
           {!simulation.hasTreat
             ? 'เลือกมื้อพิเศษเพื่อล็อกเข้าลิสต์'
-            : isCountdownSelected
-              ? `ล็อกเป้าภารกิจ "${displayName}" (${formatBahtFloor(simulation.countdown.dailySafe)} ฿ • ${simulation.countdown.savingDays} วัน)`
-              : `ล็อก "${displayName}" ถัวทั้งเดือน (${formatBahtFloor(simulation.spread.dailySafe)} ฿/วัน)`}
-          {simulation.hasTreat && <ArrowRight size={16} />}
+            : activeLockGuard === 'blocked'
+              ? 'ไม่สามารถล็อกแผนที่งบติดลบได้'
+              : requiresConfirm
+                ? `เตือน! ต่ำกว่างบกันตาย — ล็อก "${displayName}" (${formatBahtFloor(activeDailySafe)} ฿/วัน)`
+                : isCountdownSelected
+                  ? `ล็อกเป้าภารกิจ "${displayName}" (${formatBahtFloor(simulation.countdown.dailySafe)} ฿ • ${simulation.countdown.savingDays} วัน)`
+                  : `ล็อก "${displayName}" ถัวทั้งเดือน (${formatBahtFloor(simulation.spread.dailySafe)} ฿/วัน)`}
+          {!isLockBlocked && <ArrowRight size={16} />}
         </button>
       </div>
     </section>

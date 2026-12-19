@@ -28,6 +28,7 @@ export default function CatMascotCard({
   hasSimulatorTreat,
   preferActual,
   compact = false,
+  shrunk = false,
   onTogglePreferActual,
   onOpenWardrobe,
   onOpenShareCard,
@@ -53,43 +54,69 @@ export default function CatMascotCard({
   if (compact) {
     return (
       <section
-        className={`card mascot-card mascot-compact mascot-mood-${mood}`}
+        className={`card mascot-card mascot-compact mascot-mood-${mood} ${
+          shrunk ? 'is-shrunk' : ''
+        }`}
         aria-label="น้องส้มสรุปอารมณ์แบบย่อ"
       >
-        <div className="mascot-compact-row">
-          <button
-            type="button"
-            className="mascot-compact-avatar"
-            onClick={onPetCat}
-            aria-label="ลูบหัวน้องส้ม"
-          >
-            <OrangeCatSvg mood={mood} accessory={accessory} />
-          </button>
-
-          <div className="mascot-compact-info">
-            <div className="mascot-compact-top">
-              <span className={`mascot-mood-pill mood-${mood}`}>
-                <span>{meta.emoji}</span>
-                <span>{meta.label}</span>
+        {shrunk ? (
+          <div className="mascot-shrunk-bar">
+            <div className="mascot-shrunk-left">
+              <span className="mascot-shrunk-emoji" aria-hidden="true">
+                {meta.emoji}
               </span>
-              {hasSimulatorTreat && (
-                <button
-                  type="button"
-                  className={`mascot-source-btn ${isPreview ? 'is-preview' : ''}`}
-                  onClick={onTogglePreferActual}
-                >
-                  <Eye size={11} />
-                  <span>{isPreview ? 'จำลองสด' : 'งบจริง'}</span>
-                </button>
-              )}
+              <strong className={`mascot-shrunk-num num mood-${mood}`}>
+                {formatBahtFloor(dailyAmount)} ฿/วัน
+              </strong>
+              <span className={`mascot-mood-pill mood-${mood}`}>{meta.label}</span>
             </div>
-            <div className={`mascot-compact-num num mood-${mood}`}>
-              {formatBaht(dailyAmount)}
-              <span>฿ / วัน</span>
-            </div>
-            <p className="mascot-compact-speech">{speech}</p>
+            {hasSimulatorTreat && (
+              <button
+                type="button"
+                className={`mascot-source-btn ${isPreview ? 'is-preview' : ''}`}
+                onClick={onTogglePreferActual}
+              >
+                <Eye size={11} />
+                <span>{isPreview ? 'จำลองสด' : 'งบจริง'}</span>
+              </button>
+            )}
           </div>
-        </div>
+        ) : (
+          <div className="mascot-compact-row">
+            <button
+              type="button"
+              className="mascot-compact-avatar"
+              onClick={onPetCat}
+              aria-label="ลูบหัวน้องส้ม"
+            >
+              <OrangeCatSvg mood={mood} accessory={accessory} />
+            </button>
+
+            <div className="mascot-compact-info">
+              <div className="mascot-compact-top">
+                <span className={`mascot-mood-pill mood-${mood}`}>
+                  <span>{meta.emoji}</span>
+                  <span>{meta.label}</span>
+                </span>
+                {hasSimulatorTreat && (
+                  <button
+                    type="button"
+                    className={`mascot-source-btn ${isPreview ? 'is-preview' : ''}`}
+                    onClick={onTogglePreferActual}
+                  >
+                    <Eye size={11} />
+                    <span>{isPreview ? 'จำลองสด' : 'งบจริง'}</span>
+                  </button>
+                )}
+              </div>
+              <div className={`mascot-compact-num num mood-${mood}`}>
+                {formatBahtFloor(dailyAmount)}
+                <span>฿ / วัน</span>
+              </div>
+              <p className="mascot-compact-speech">{speech}</p>
+            </div>
+          </div>
+        )}
       </section>
     );
   }

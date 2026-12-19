@@ -92,12 +92,20 @@ export function resolveMascotState({
     let mood = 'happy';
     let speech = '';
 
-    if (previewStatus.level === 'impossible' || previewDaily <= 0) {
+    if (previewStatus.level === 'impossible' || previewDaily < 0) {
       mood = 'broke';
-      speech = `แง้! ถ้าจัด${treatName}ตอนนี้ เหลือ ${formatBaht(previewDaily)} ฿/วัน กระเป๋าแบนแน่ ลองเพิ่มวันเก็บหรือลดราคาดูนะ!`;
+      const maxSuggest = isSpread ? simulation.maxSafeTreatCycle : simulation.maxSafeTreatForDays;
+      speech =
+        maxSuggest > 0
+          ? `⚠️ แผนนี้ทำให้งบติดลบ (${formatBaht(previewDaily)} ฿/วัน) ล็อกไม่ได้นะเหมียว! แนะนำลดราคาไม่เกิน ${formatBaht(maxSuggest)} ฿ หรือเพิ่มจำนวนวันเก็บ`
+          : `⚠️ แผนนี้ทำให้งบติดลบ (${formatBaht(previewDaily)} ฿/วัน) ล็อกไม่ได้นะเหมียว ลองเพิ่มวันเก็บหรือลดราคาดูนะ!`;
     } else if (previewStatus.level === 'danger') {
       mood = 'sad';
-      speech = `งื้อ... ถ้ากิน${treatName}แบบนี้จะเหลือแค่ ${formatBaht(previewDaily)} ฿/วัน ต่ำกว่างบกันตาย (${formatBaht(budget.survivalFloor)} ฿) น้องซึมเลย`;
+      const maxSuggest = isSpread ? simulation.maxSafeTreatCycle : simulation.maxSafeTreatForDays;
+      speech =
+        maxSuggest > 0
+          ? `⚠️ มื้อนี้จะทำให้งบเหลือเพียง ${formatBaht(previewDaily)} ฿/วัน ต่ำกว่างบกันตาย (${formatBaht(budget.survivalFloor)} ฿) แนะนำลดราคามื้อนี้เหลือไม่เกิน ${formatBaht(maxSuggest)} ฿ นะเหมียว`
+          : `⚠️ มื้อนี้จะทำให้งบเหลือเพียง ${formatBaht(previewDaily)} ฿/วัน ต่ำกว่างบกันตาย (${formatBaht(budget.survivalFloor)} ฿) น้องซึมเลย`;
     } else if (previewStatus.level === 'tight') {
       mood = 'tight';
       speech = isSpread

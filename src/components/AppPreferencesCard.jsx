@@ -1,5 +1,13 @@
 import React, { useState } from 'react';
-import { Smartphone, Download, Bell, BellOff, CheckCircle2, HelpCircle } from 'lucide-react';
+import {
+  Smartphone,
+  Download,
+  Bell,
+  BellOff,
+  CheckCircle2,
+  HelpCircle,
+  CalendarPlus
+} from 'lucide-react';
 
 export default function AppPreferencesCard({
   isStandalone,
@@ -9,7 +17,8 @@ export default function AppPreferencesCard({
   notificationPermission,
   onToggleReminder,
   onChangeReminderTime,
-  onTestReminder
+  onTestReminder,
+  onDownloadCalendarReminder
 }) {
   const [showIosGuide, setShowIosGuide] = useState(false);
 
@@ -102,26 +111,43 @@ export default function AppPreferencesCard({
         </div>
 
         {reminder.enabled && (
-          <div className="reminder-controls">
-            <label className="reminder-time-label" htmlFor="reminder-time-input">
-              <span>เวลาที่อยากให้เตือน:</span>
-              <input
-                id="reminder-time-input"
-                type="time"
-                className="reminder-time-input num"
-                value={reminder.time}
-                onChange={(e) => onChangeReminderTime(e.target.value)}
-              />
-            </label>
+          <>
+            <div className="reminder-controls">
+              <label className="reminder-time-label" htmlFor="reminder-time-input">
+                <span>เวลาที่อยากให้เตือน:</span>
+                <input
+                  id="reminder-time-input"
+                  type="time"
+                  className="reminder-time-input num"
+                  value={reminder.time}
+                  onChange={(e) => onChangeReminderTime(e.target.value)}
+                />
+              </label>
 
-            <button
-              type="button"
-              className="pref-action-btn"
-              onClick={onTestReminder}
-            >
-              ทดสอบแจ้งเตือน
-            </button>
-          </div>
+              <div className="reminder-btn-group">
+                <button
+                  type="button"
+                  className="pref-action-btn"
+                  onClick={onTestReminder}
+                >
+                  ทดสอบเตือน
+                </button>
+                <button
+                  type="button"
+                  className="pref-action-btn primary"
+                  onClick={onDownloadCalendarReminder}
+                  title="เพิ่มการแจ้งเตือนซ้ำทุกวันลงแอปปฏิทินมือถือ เพื่อแจ้งเตือนตรงเวลาแม้ปิดเว็บอยู่"
+                >
+                  <CalendarPlus size={14} />
+                  เตือนผ่านปฏิทินทุกวัน
+                </button>
+              </div>
+            </div>
+            <p className="reminder-note">
+              💡 แนะนำกด <strong>“เตือนผ่านปฏิทินทุกวัน”</strong> เพื่อตั้งเตือนซ้ำเวลา{' '}
+              <strong className="num">{reminder.time} น.</strong> บน iPhone/Android ให้เด้งตรงเวลาแม้ปิดเว็บอยู่
+            </p>
+          </>
         )}
 
         {reminder.enabled && isNotificationsSupported && notificationPermission === 'denied' && (

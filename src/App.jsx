@@ -53,6 +53,7 @@ import {
   CAT_ACCESSORIES
 } from './utils/gamification.js';
 import { computeWeeklyChartData, computeMonthlyAnalytics } from './utils/analytics.js';
+import { downloadDailyReminderIcs } from './utils/reminderCalendar.js';
 import { playSound } from './utils/sound.js';
 import {
   NO_TREAT_DRAFT,
@@ -122,6 +123,7 @@ export default function App() {
   const [notificationPermission, setNotificationPermission] = useState(() =>
     typeof window !== 'undefined' && 'Notification' in window ? Notification.permission : 'unsupported'
   );
+  const [isSimScrolled, setIsSimScrolled] = useState(false);
 
   const reactionTimerRef = useRef(null);
   const toastTimerRef = useRef(null);
@@ -386,7 +388,54 @@ export default function App() {
     [monthlyStats, streakInfo.bestStreak, nongSomProgress.level, appState.purchasedAccessories]
   );
 
-  // Check daily logging reminder once per minute when enabled
+  // Auto-shrink sticky mascot bar on mobile while scrolling simulator
+  useEffect(() => {
+    if (activeTab !== 'simulate' || typeof window === 'undefined') {
+      setIsSimScrolled(false);
+      return undefined;
+    }
+    const handleScroll = () => {
+      setIsSimScrolled(window.innerWidth <= 860 && window.scrollY > 72);
+    };
+    handleScroll();
+    window.addEventListener('scroll', handleScroll, { passive: true });
+    window.addEventListener('resize', handleScroll, { passive: true });
+    return () => {
+      window.removeEventListener('scroll', handleScroll);
+      window.removeEventListener('resize', handleScroll);
+    };
+  }, [activeTab]);
+
+  // Helper to deliver notification via Service Worker (PWA) or Notification API
+  const deliverBrowserNotification = async (title, body) => {
+    if (
+      typeof window === 'undefined' ||
+      !('Notification' in window) ||
+      Notification.permission !== 'granted'
+    ) {
+      return false;
+    }
+    try {
+      if ('serviceWorker' in navigator) {
+        const reg = await navigator.serviceWorker.getRegistration();
+        if (reg && typeof reg.showNotification === 'function') {
+          await reg.showNotification(title, {
+            body,
+            icon: '/icon-192.png',
+            badge: '/icon-192.png',
+            tag: 'kindaimai-daily-reminder'
+          });
+          return true;
+        }
+      }
+      new Notification(title, { body, icon: '/icon-192.png' });
+      return true;
+    } catch {
+      return false;
+    }
+  };
+
+  // Check daily logging reminder once per minute & on tab focus when enabled
   useEffect(() => {
     if (!reminder.enabled) return undefined;
 
@@ -399,29 +448,24 @@ export default function App() {
       const now = new Date();
       if (now.getHours() > hh || (now.getHours() === hh && now.getMinutes() >= mm)) {
         const msg = 'เหมียว~ วันนี้กินอะไรไปบ้าง แวะมาจดค่ากินกับน้องส้มกันนะ 🐱';
-        if (
-          typeof window !== 'undefined' &&
-          'Notification' in window &&
-          Notification.permission === 'granted'
-        ) {
-          try {
-            new Notification('กินได้มั้ย? — เตือนจดรายจ่าย', {
-              body: msg,
-              icon: '/favicon.svg'
-            });
-          } catch {
-            showToast(msg, 4500);
-          }
-        } else {
-          showToast(msg, 4500);
-        }
+        deliverBrowserNotification('กินได้มั้ย? — เตือนจดรายจ่าย', msg).then((sent) => {
+          if (!sent) showToast(msg, 4500);
+        });
         setReminder((prev) => ({ ...prev, lastNotifiedISO: todayISO }));
       }
     };
 
+    const handleVisibility = () => {
+      if (document.visibilityState === 'visible') checkReminder();
+    };
+
     checkReminder();
     const timer = setInterval(checkReminder, 60000);
-    return () => clearInterval(timer);
+    document.addEventListener('visibilitychange', handleVisibility);
+    return () => {
+      clearInterval(timer);
+      document.removeEventListener('visibilitychange', handleVisibility);
+    };
   }, [reminder.enabled, reminder.time, reminder.lastNotifiedISO, monthlyStats.mealsTodayCount]);
 
   const effectiveAccessory = useMemo(() => {
@@ -632,26 +676,17 @@ export default function App() {
     setReminder((prev) => ({ ...prev, time: nextTime, lastNotifiedISO: null }));
   };
 
-  const handleTestReminder = () => {
+  const handleTestReminder = async () => {
     playSound('meow', soundEnabled);
     const msg = 'เหมียว~ ถึงเวลาจดค่ากินวันนี้แล้วนะ! กดมาบันทึกกับน้องส้มได้เลย 🐱';
-    if (
-      typeof window !== 'undefined' &&
-      'Notification' in window &&
-      Notification.permission === 'granted'
-    ) {
-      try {
-        new Notification('กินได้มั้ย? — ทดสอบแจ้งเตือน', {
-          body: msg,
-          icon: '/favicon.svg'
-        });
-        showToast('ส่งการแจ้งเตือนทดสอบแล้ว! 🔔');
-        return;
-      } catch {
-        // Fallback to in-app toast
-      }
-    }
-    showToast(msg, 4000);
+    const sent = await deliverBrowserNotification('กินได้มั้ย? — ทดสอบแจ้งเตือน', msg);
+    showToast(sent ? 'ส่งการแจ้งเตือนทดสอบแล้ว! 🔔' : msg, 4000);
+  };
+
+  const handleDownloadCalendarReminder = () => {
+    playSound('pop', soundEnabled);
+    downloadDailyReminderIcs(reminder.time || '20:00');
+    showToast(`ดาวน์โหลดไฟล์แจ้งเตือนเวลา ${reminder.time} น. แล้ว เปิดเพื่อเพิ่มลงปฏิทินได้เลย! 📅`, 4200);
   };
 
   const handleSignOut = async () => {
@@ -739,7 +774,12 @@ export default function App() {
   };
 
   const handleLockTreat = () => {
-    if (!simulation.hasTreat || !simulation.canAffordAtAll) return;
+    const activeGuard =
+      lockMode === 'spread' ? simulation.spread.lockGuard : simulation.countdown.lockGuard;
+    if (!simulation.hasTreat || !simulation.canAffordAtAll || activeGuard === 'blocked') {
+      showToast('ไม่สามารถล็อกแผนที่งบติดลบได้ กรุณาปรับราคาหรือเพิ่มวันเก็บก่อนนะ');
+      return;
+    }
 
     playSound('pop', soundEnabled);
     const todayISO = getTodayISO();
@@ -1346,7 +1386,7 @@ export default function App() {
         {activeTab === 'simulate' && (
           <>
             <div className="left-column">
-              <div className="sim-sticky-mascot">
+              <div className={`sim-sticky-mascot ${isSimScrolled ? 'has-shrunk' : ''}`}>
                 <CatMascotCard
                   mascot={mascot}
                   budget={appState.budget}
@@ -1355,6 +1395,7 @@ export default function App() {
                   hasSimulatorTreat={simulation.hasTreat}
                   preferActual={preferActualMascot}
                   compact
+                  shrunk={isSimScrolled}
                   onTogglePreferActual={() => setPreferActualMascot((prev) => !prev)}
                   onPetCat={handlePetCat}
                 />
@@ -1422,6 +1463,7 @@ export default function App() {
                 onToggleReminder={handleToggleReminder}
                 onChangeReminderTime={handleChangeReminderTime}
                 onTestReminder={handleTestReminder}
+                onDownloadCalendarReminder={handleDownloadCalendarReminder}
               />
 
               <PlannedTreatsPanel

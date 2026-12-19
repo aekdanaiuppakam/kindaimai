@@ -265,6 +265,18 @@ export function simulateTreat({
 
   // Mode 3: Smart Survival Mode
   const maxSavePerDay = baseDailyBudget - safeFloor;
+  const maxSafeTreatCycle = Math.max(
+    0,
+    Math.floor(Math.max(0, maxSavePerDay) * maxSavingWindow + (effectiveReplace ? baseDailyBudget : 0))
+  );
+  const maxSafeTreatForDays = Math.max(
+    0,
+    Math.floor(Math.max(0, maxSavePerDay) * clampedDaysUntil + (effectiveReplace ? baseDailyBudget : 0))
+  );
+  const minNonNegativeDays =
+    hasTreat && baseDailyBudget > EPS
+      ? Math.max(1, Math.ceil(effectiveCost / baseDailyBudget - EPS))
+      : null;
   let smartPlan;
 
   if (!hasTreat) {
@@ -275,14 +287,10 @@ export function simulateTreat({
       dailyDuringSaving: baseDailyBudget,
       savePerDay: 0,
       targetDateLabel: null,
-      maxAffordableTreat: Math.max(0, Math.floor(Math.max(0, maxSavePerDay) * safeDays)),
+      maxAffordableTreat: maxSafeTreatCycle,
       message: 'ยังไม่ได้เลือกมื้อพิเศษ เลือกเมนูด้านบนเพื่อคำนวณจำนวนวันที่ต้องเก็บเงิน'
     };
   } else if (!canAffordAtAll) {
-    const maxAffordableTreat = Math.max(
-      0,
-      Math.floor(Math.max(0, maxSavePerDay) * maxSavingWindow + (effectiveReplace ? baseDailyBudget : 0))
-    );
     smartPlan = {
       feasible: false,
       fitsThisCycle: false,
@@ -290,7 +298,7 @@ export function simulateTreat({
       dailyDuringSaving: baseDailyBudget,
       savePerDay: 0,
       targetDateLabel: null,
-      maxAffordableTreat,
+      maxAffordableTreat: maxSafeTreatCycle,
       message: `ราคามื้อนี้เกินงบที่เหลืออยู่ (${formatBahtFloor(availableBudget)} ฿) แนะนำลดราคามื้อพิเศษลง`
     };
   } else if (effectiveCost <= EPS) {
@@ -301,6 +309,7 @@ export function simulateTreat({
       dailyDuringSaving: baseDailyBudget,
       savePerDay: 0,
       targetDateLabel: addDaysFormatted(0),
+      maxAffordableTreat: maxSafeTreatCycle,
       message: 'มื้อนี้ราคาไม่เกินงบปกติต่อวัน กินวันนี้ได้เลยไม่ต้องเก็บเพิ่ม!'
     };
   } else if (maxSavePerDay <= EPS) {
@@ -319,9 +328,6 @@ export function simulateTreat({
     const fitsThisCycle = recommendedDays <= maxSavingWindow && canAffordAtAll;
     const actualSavePerDay = effectiveCost / recommendedDays;
     const dailyDuringSaving = baseDailyBudget - actualSavePerDay;
-    const maxAffordableTreat = Math.floor(
-      maxSavePerDay * maxSavingWindow + (effectiveReplace ? baseDailyBudget : 0)
-    );
 
     smartPlan = {
       feasible: true,
@@ -330,12 +336,21 @@ export function simulateTreat({
       dailyDuringSaving,
       savePerDay: actualSavePerDay,
       targetDateLabel: addDaysFormatted(recommendedDays),
-      maxAffordableTreat,
+      maxAffordableTreat: maxSafeTreatCycle,
       message: fitsThisCycle
         ? `เก็บวันละ ${formatBahtCeil(actualSavePerDay)} ฿ เป็นเวลา ${recommendedDays} วัน จะยังเหลือใช้วันละ ${formatBahtFloor(dailyDuringSaving)} ฿`
-        : `ต้องใช้เวลาเก็บ ${recommendedDays} วัน (เกินรอบ ${safeDays} วันที่เหลือ) ถ้างบไม่ตึงกว่ากันตาย กินได้สูงสุดประมาณ ${formatBahtFloor(maxAffordableTreat)} ฿`
+        : `ต้องใช้เวลาเก็บ ${recommendedDays} วัน (เกินรอบ ${safeDays} วันที่เหลือ) ถ้างบไม่ต่ำกว่ากันตาย แนะนำราคามื้อนี้ไม่เกิน ${formatBahtFloor(maxSafeTreatCycle)} ฿`
     };
   }
+
+  const resolveLockGuard = (dailyVal) => {
+    if (!hasTreat || !canAffordAtAll || dailyVal < 0) return 'blocked';
+    if (safeFloor > 0 && dailyVal < safeFloor) return 'confirm';
+    return 'allowed';
+  };
+
+  const countdownLockGuard = resolveLockGuard(countdownSafe);
+  const spreadLockGuard = resolveLockGuard(spreadSafe);
 
   return {
     hasTreat,
@@ -350,6 +365,10 @@ export function simulateTreat({
     canAffordAtAll,
     maxSavingWindow,
     clampedDaysUntil,
+    maxSafeTreatCycle,
+    maxSafeTreatForDays,
+    minNonNegativeDays:
+      minNonNegativeDays && minNonNegativeDays <= maxSavingWindow ? minNonNegativeDays : null,
     countdown: {
       savingDays: clampedDaysUntil,
       savePerDay,
@@ -360,7 +379,8 @@ export function simulateTreat({
       normalDailyBudget: baseDailyBudget,
       normalDailySafe: baseDailySafe,
       targetDateLabel: addDaysFormatted(effectiveReplace && safeDays === 1 ? 0 : clampedDaysUntil),
-      status: countdownStatus
+      status: countdownStatus,
+      lockGuard: countdownLockGuard
     },
     spread: {
       dailyBudget: spreadDaily,
@@ -370,7 +390,8 @@ export function simulateTreat({
       noOtherDaysLeft,
       diffPerDay: Math.max(0, spreadDiffPerDay),
       extraPerDay: Math.max(0, -spreadDiffPerDay),
-      status: spreadStatus
+      status: spreadStatus,
+      lockGuard: spreadLockGuard
     },
     smart: smartPlan
   };

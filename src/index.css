@@ -5509,3 +5509,190 @@ input {
   font-size: 1rem;
   color: var(--primary);
 }
+
+
+/* ======================================================
+   Launch-Blocker Polish: Lock Guard Boxes, Auto-Shrink Mobile Bar & Reminder Buttons
+   ====================================================== */
+.lock-guard-box {
+  padding: 13px 15px;
+  border-radius: 16px;
+  margin-bottom: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.lock-guard-box.is-blocked {
+  background: var(--danger-bg);
+  border: 1.5px solid var(--danger-border);
+  color: var(--danger);
+}
+
+.lock-guard-box.is-confirm {
+  background: var(--tight-bg);
+  border: 1.5px solid var(--tight-border);
+  color: #8f560d;
+}
+
+[data-theme='dark'] .lock-guard-box.is-confirm {
+  color: #f2c672;
+}
+
+.lock-guard-head {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 0.85rem;
+}
+
+.lock-guard-desc {
+  margin: 0;
+  font-size: 0.78rem;
+  color: var(--text-secondary);
+  line-height: 1.48;
+}
+
+.lock-guard-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+  margin-top: 2px;
+}
+
+.guard-fix-btn {
+  padding: 7px 12px;
+  border-radius: 10px;
+  border: 1px solid var(--primary);
+  background: var(--surface);
+  color: var(--primary);
+  font-size: 0.75rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.guard-fix-btn:hover {
+  background: var(--primary);
+  color: #ffffff;
+}
+
+.guard-fix-btn.secondary {
+  border-color: var(--border-strong);
+  color: var(--text-secondary);
+}
+
+.guard-fix-btn.secondary:hover {
+  background: var(--surface-muted);
+  color: var(--text);
+}
+
+.guard-fix-btn.danger {
+  border-color: var(--danger);
+  background: var(--danger);
+  color: #ffffff;
+}
+
+.guard-fix-btn.danger:hover {
+  background: #be333e;
+  border-color: #be333e;
+}
+
+.primary-btn.btn-warn-lock {
+  background: var(--tight);
+  color: #ffffff;
+}
+
+.primary-btn.btn-warn-lock:hover:not(:disabled) {
+  background: #ad690e;
+  box-shadow: 0 6px 18px rgba(200, 125, 22, 0.25);
+}
+
+[data-theme='dark'] .primary-btn.btn-warn-lock {
+  background: var(--tight);
+  border-color: var(--tight);
+  color: #1c160c;
+}
+
+/* Auto-Shrink Sticky Mascot Bar on Mobile Scroll */
+.mascot-compact.is-shrunk {
+  padding: 9px 13px;
+  border-radius: 16px;
+  box-shadow: 0 8px 22px rgba(36, 30, 26, 0.12);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+}
+
+.mascot-shrunk-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.mascot-shrunk-left {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+  flex-wrap: wrap;
+}
+
+.mascot-shrunk-emoji {
+  font-size: 1.05rem;
+  line-height: 1;
+}
+
+.mascot-shrunk-num {
+  font-size: 0.96rem;
+  font-weight: 800;
+  color: var(--text);
+  white-space: nowrap;
+}
+
+.mascot-shrunk-num.mood-happy,
+.mascot-shrunk-num.mood-celebrate {
+  color: var(--safe);
+}
+
+.mascot-shrunk-num.mood-mission {
+  color: var(--primary);
+}
+
+.mascot-shrunk-num.mood-tight {
+  color: var(--tight);
+}
+
+.mascot-shrunk-num.mood-sad,
+.mascot-shrunk-num.mood-broke {
+  color: var(--danger);
+}
+
+@media (max-width: 860px) {
+  .sim-sticky-mascot.has-shrunk {
+    min-height: 122px;
+  }
+
+  .mascot-compact.is-shrunk {
+    position: fixed;
+    top: 64px;
+    left: 14px;
+    right: 14px;
+    z-index: 25;
+  }
+}
+
+@media (max-width: 520px) {
+  .mascot-compact.is-shrunk {
+    top: 62px;
+    left: 12px;
+    right: 12px;
+  }
+}
+
+.reminder-btn-group {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
