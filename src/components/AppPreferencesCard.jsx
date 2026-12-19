@@ -6,7 +6,8 @@ import {
   BellOff,
   CheckCircle2,
   HelpCircle,
-  CalendarPlus
+  CalendarPlus,
+  Heart
 } from 'lucide-react';
 
 export default function AppPreferencesCard({
@@ -18,7 +19,8 @@ export default function AppPreferencesCard({
   onToggleReminder,
   onChangeReminderTime,
   onTestReminder,
-  onDownloadCalendarReminder
+  onDownloadCalendarReminder,
+  onOpenSupport
 }) {
   const [showIosGuide, setShowIosGuide] = useState(false);
 
@@ -156,6 +158,31 @@ export default function AppPreferencesCard({
           </p>
         )}
       </div>
+
+      {/* Tasteful Support Nong Som Block */}
+      {onOpenSupport && (
+        <div className="pref-block pref-support-block">
+          <div className="pref-row">
+            <div className="pref-info">
+              <strong style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}>
+                <Heart size={14} color="#e86f3a" />
+                เลี้ยงปลาทูน้องส้ม 🐟
+              </strong>
+              <span>
+                เว็บนี้เปิดให้ใช้ฟรี 100% ไม่มีโฆษณา แวะสนับสนุนค่าเซิร์ฟเวอร์และโดเมนได้นะเหมียว
+              </span>
+            </div>
+
+            <button
+              type="button"
+              className="pref-action-btn support"
+              onClick={onOpenSupport}
+            >
+              🐟 เลี้ยงปลาทู
+            </button>
+          </div>
+        </div>
+      )}
     </section>
   );
 }

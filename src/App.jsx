@@ -33,6 +33,7 @@ import ConfirmResetModal from './components/ConfirmResetModal.jsx';
 import WardrobeModal from './components/WardrobeModal.jsx';
 import ShareCardModal from './components/ShareCardModal.jsx';
 import HowToModal from './components/HowToModal.jsx';
+import SupportModal from './components/SupportModal.jsx';
 import ConfettiBurst from './components/ConfettiBurst.jsx';
 import {
   simulateTreat,
@@ -107,6 +108,7 @@ export default function App() {
   const [wardrobeOpen, setWardrobeOpen] = useState(false);
   const [shareCardOpen, setShareCardOpen] = useState(false);
   const [howToOpen, setHowToOpen] = useState(false);
+  const [supportOpen, setSupportOpen] = useState(false);
   const [confettiId, setConfettiId] = useState(0);
   const [authUser, setAuthUser] = useState(null);
   const [syncStatus, setSyncStatus] = useState('local');
@@ -1464,6 +1466,7 @@ export default function App() {
                 onChangeReminderTime={handleChangeReminderTime}
                 onTestReminder={handleTestReminder}
                 onDownloadCalendarReminder={handleDownloadCalendarReminder}
+                onOpenSupport={() => setSupportOpen(true)}
               />
 
               <PlannedTreatsPanel
@@ -1494,6 +1497,17 @@ export default function App() {
             <button type="button" className="footer-action" onClick={handleShareApp}>
               <Share2 size={13} />
               แชร์ลิงก์
+            </button>
+            <span aria-hidden="true">•</span>
+            <button
+              type="button"
+              className="footer-action footer-support-action"
+              onClick={() => {
+                playSound('pop', soundEnabled);
+                setSupportOpen(true);
+              }}
+            >
+              🐟 เลี้ยงปลาทูน้องส้ม
             </button>
             <span aria-hidden="true">•</span>
             <a href="/privacy.html" className="footer-link">
@@ -1592,6 +1606,12 @@ export default function App() {
         open={howToOpen}
         onClose={() => setHowToOpen(false)}
         onTryShabu={handleTryShabuFromHowTo}
+      />
+
+      <SupportModal
+        open={supportOpen}
+        accessory={effectiveAccessory}
+        onClose={() => setSupportOpen(false)}
       />
     </div>
   );
