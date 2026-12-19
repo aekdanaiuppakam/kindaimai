@@ -365,6 +365,42 @@ export default function OrangeCatSvg({ mood = 'happy', accessory = 'none', svgRe
             </g>
           )}
 
+          {/* Accessory: Sakura Blossom behind Ear */}
+          {accessory === 'flower' && (
+            <g className="cat-acc-flower" transform="translate(115, 51)">
+              <circle cx="0" cy="-7" r="5.2" fill="#FBCFE8" stroke="#EC4899" strokeWidth="1.4" />
+              <circle cx="6.8" cy="-2.2" r="5.2" fill="#FBCFE8" stroke="#EC4899" strokeWidth="1.4" />
+              <circle cx="4.2" cy="5.6" r="5.2" fill="#FBCFE8" stroke="#EC4899" strokeWidth="1.4" />
+              <circle cx="-4.2" cy="5.6" r="5.2" fill="#FBCFE8" stroke="#EC4899" strokeWidth="1.4" />
+              <circle cx="-6.8" cy="-2.2" r="5.2" fill="#FBCFE8" stroke="#EC4899" strokeWidth="1.4" />
+              <circle cx="0" cy="0" r="3.6" fill="#FDE047" stroke="#CA8A04" strokeWidth="1.2" />
+            </g>
+          )}
+
+          {/* Accessory: Chill Studio Headphones */}
+          {accessory === 'headphones' && (
+            <g className="cat-acc-headphones">
+              <path
+                d="M46 76 C45 36 135 36 134 76"
+                fill="none"
+                stroke="#292524"
+                strokeWidth="5.5"
+                strokeLinecap="round"
+              />
+              <path
+                d="M52 61 C62 42 118 42 128 61"
+                fill="none"
+                stroke="#FDBA74"
+                strokeWidth="2.4"
+                strokeLinecap="round"
+              />
+              <rect x="38" y="67" width="12" height="24" rx="6" fill="#E86F3A" stroke="#7C2D12" strokeWidth="2" />
+              <rect x="46" y="70" width="5" height="18" rx="2.5" fill="#FFF7ED" />
+              <rect x="130" y="67" width="12" height="24" rx="6" fill="#E86F3A" stroke="#7C2D12" strokeWidth="2" />
+              <rect x="129" y="70" width="5" height="18" rx="2.5" fill="#FFF7ED" />
+            </g>
+          )}
+
           {/* Mouth per mood */}
           {isBroke ? (
             <ellipse cx="90" cy="96" rx="5.5" ry="4.5" fill="#991B1B" />

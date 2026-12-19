@@ -348,9 +348,16 @@ export default function App() {
         dailyLogs: appState.dailyLogs,
         stats: monthlyStats,
         streakInfo,
-        purchasedAccessories: appState.purchasedAccessories
+        purchasedAccessories: appState.purchasedAccessories,
+        claimedCoinDates: appState.claimedCoinDates
       }),
-    [appState.dailyLogs, monthlyStats, streakInfo, appState.purchasedAccessories]
+    [
+      appState.dailyLogs,
+      monthlyStats,
+      streakInfo,
+      appState.purchasedAccessories,
+      appState.claimedCoinDates
+    ]
   );
 
   const weeklyChartData = useMemo(
@@ -554,6 +561,32 @@ export default function App() {
       purchasedAccessories: Array.from(new Set([...(prev.purchasedAccessories || []), accId]))
     }));
     showToast(`แลกและใส่ ${item.emoji} ${item.name} ให้น้องส้มแล้ว! 🎉`, 3200);
+  };
+
+  const handleClaimDailyCoins = () => {
+    const todayISO = getTodayISO();
+    if (nongSomProgress.coinSummary.claimedToday) {
+      showToast('รับเหรียญเช็กอินวันนี้ไปแล้ว กลับมาใหม่พรุ่งนี้นะ! 🐾');
+      return;
+    }
+
+    const reward = nongSomProgress.coinSummary.nextDailyClaimReward;
+    playSound('ding', soundEnabled);
+    triggerReaction(
+      {
+        mood: 'celebrate',
+        speech: `เย้! ได้เหรียญอุ้งเท้าฟรี +${reward} 🐾 สะสมไว้แลกชุดสวยๆ ให้น้องส้มกันนะ!`,
+        sourceLabel: 'เช็กอินรายวันสำเร็จ!',
+        thoughtEmoji: '🐾',
+        thoughtText: `+${reward} 🐾`
+      },
+      3000
+    );
+    setAppState((prev) => ({
+      ...prev,
+      claimedCoinDates: Array.from(new Set([...(prev.claimedCoinDates || []), todayISO])).sort()
+    }));
+    showToast(`เช็กอินรายวันสำเร็จ! ได้รับ +${reward} 🐾 เหรียญอุ้งเท้า`, 3200);
   };
 
   const handleInstallPwa = async () => {
@@ -933,11 +966,16 @@ export default function App() {
     const safeAmount = Math.max(0, Number.isFinite(amount) ? amount : 0);
     if (safeAmount <= 0) return;
 
+    const isFirstMealToday = monthlyStats.mealsTodayCount === 0;
     const nextRemainingToday = activePlan.todayRemaining - safeAmount;
     if (nextRemainingToday >= 0) {
       playSound('ding', soundEnabled);
     } else {
       playSound('pop', soundEnabled);
+    }
+
+    if (isFirstMealToday) {
+      showToast('จดมื้อแรกวันนี้สำเร็จ! รับ +15 🐾 เหรียญอุ้งเท้า', 2800);
     }
 
     setAppState((prev) => {
@@ -1251,10 +1289,12 @@ export default function App() {
                 currentStreak={streakInfo.currentStreak}
                 catLevel={nongSomProgress.level}
                 catLevelBadge={nongSomProgress.levelBadge}
+                coinSummary={nongSomProgress.coinSummary}
                 hasSimulatorTreat={false}
                 preferActual
                 onOpenWardrobe={() => setWardrobeOpen(true)}
                 onOpenShareCard={() => setShareCardOpen(true)}
+                onClaimDailyCoins={handleClaimDailyCoins}
                 onQuickLog={() => setActiveTab('log')}
                 onPetCat={handlePetCat}
               />
@@ -1361,6 +1401,7 @@ export default function App() {
               <NongSomLevelCard
                 progress={nongSomProgress}
                 onOpenWardrobe={() => setWardrobeOpen(true)}
+                onClaimDailyCoins={handleClaimDailyCoins}
               />
             </div>
 
@@ -1486,9 +1527,10 @@ export default function App() {
         mood={mascot.mood}
         accessories={accessories}
         equippedId={effectiveAccessory}
-        coinBalance={nongSomProgress.coinBalance}
+        coinSummary={nongSomProgress.coinSummary}
         onSelect={handleSelectAccessory}
         onBuyWithCoins={handleBuyAccessoryWithCoins}
+        onClaimDailyCoins={handleClaimDailyCoins}
         onClose={() => setWardrobeOpen(false)}
       />
 

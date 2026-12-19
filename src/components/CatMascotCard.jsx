@@ -7,7 +7,9 @@ import {
   Shirt,
   Camera,
   Flame,
-  Plus
+  Plus,
+  Coins,
+  Gift
 } from 'lucide-react';
 import OrangeCatSvg from './OrangeCatSvg.jsx';
 import { formatBaht, formatBahtFloor } from '../utils/calculator';
@@ -18,16 +20,18 @@ export default function CatMascotCard({
   activePlan,
   accessory = 'none',
   unlockedCount = 1,
-  totalAccessories = 6,
+  totalAccessories = 8,
   currentStreak = 0,
   catLevel = 1,
   catLevelBadge = '🌱',
+  coinSummary = null,
   hasSimulatorTreat,
   preferActual,
   compact = false,
   onTogglePreferActual,
   onOpenWardrobe,
   onOpenShareCard,
+  onClaimDailyCoins,
   onQuickLog,
   onPetCat
 }) {
@@ -105,6 +109,18 @@ export default function CatMascotCard({
           <span className="level-mini-pill num" title="เลเวลน้องส้มจากการจดสม่ำเสมอ">
             {catLevelBadge} Lv.{catLevel}
           </span>
+          {coinSummary && (
+            <button
+              type="button"
+              className="coin-mini-pill num"
+              onClick={onOpenWardrobe}
+              title="เปิดร้านค้าเหรียญอุ้งเท้า & ตู้เสื้อผ้าน้องส้ม"
+            >
+              <Coins size={11} />
+              <span>{formatBaht(coinSummary.coinBalance)} 🐾</span>
+              {!coinSummary.claimedToday && <span className="coin-pulse-dot" aria-hidden="true" />}
+            </button>
+          )}
           {currentStreak > 0 && (
             <span className="streak-mini-pill num" title="คุมงบเข้าเป้าติดต่อกัน">
               <Flame size={11} /> {currentStreak} วัน
@@ -225,6 +241,24 @@ export default function CatMascotCard({
         </div>
       </div>
 
+      {/* Daily Check-in Free Coin Strip (auto-hides once claimed today!) */}
+      {coinSummary && !coinSummary.claimedToday && onClaimDailyCoins && (
+        <button
+          type="button"
+          className="daily-coin-strip"
+          onClick={onClaimDailyCoins}
+        >
+          <span className="daily-coin-left">
+            <Gift size={15} color="#e86f3a" />
+            <span>
+              <strong>เช็กอินรายวัน!</strong> กดรับฟรี{' '}
+              <strong className="num">+{coinSummary.nextDailyClaimReward} 🐾</strong>
+            </span>
+          </span>
+          <span className="daily-coin-cta">รับเลย</span>
+        </button>
+      )}
+
       {/* Quick Log CTA + Utility Bar */}
       {onQuickLog && (
         <button
@@ -243,10 +277,10 @@ export default function CatMascotCard({
           type="button"
           className="mascot-util-btn"
           onClick={onOpenWardrobe}
-          title="เปิดตู้เสื้อผ้าน้องส้ม"
+          title="เปิดร้านค้าเหรียญอุ้งเท้าและตู้เสื้อผ้าน้องส้ม"
         >
           <Shirt size={13} />
-          <span>แต่งตัวน้อง ({unlockedCount}/{totalAccessories})</span>
+          <span>ร้านค้า &amp; ชุด ({unlockedCount}/{totalAccessories})</span>
         </button>
         <button
           type="button"

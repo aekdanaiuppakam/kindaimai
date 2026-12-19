@@ -9,7 +9,16 @@ const STORAGE_KEY = 'kindaimai_demo_state_v1';
 const THEME_KEY = 'kindaimai_theme_v1';
 const SOUND_KEY = 'kindaimai_sound_v1';
 const REMINDER_KEY = 'kindaimai_reminder_v1';
-const VALID_ACCESSORIES = new Set(['none', 'bow', 'scarf', 'sunglasses', 'chef', 'crown']);
+const VALID_ACCESSORIES = new Set([
+  'none',
+  'bow',
+  'flower',
+  'scarf',
+  'sunglasses',
+  'headphones',
+  'chef',
+  'crown'
+]);
 
 export const NO_TREAT_DRAFT = {
   emoji: '',
@@ -32,7 +41,8 @@ export function createDefaultState(todayISO = getTodayISO()) {
     plannedTreats: [],
     dailyLogs: [],
     equippedAccessory: 'none',
-    purchasedAccessories: []
+    purchasedAccessories: [],
+    claimedCoinDates: []
   };
 }
 
@@ -201,6 +211,11 @@ export function sanitizeAppState(parsed) {
             )
           )
         )
+      : [],
+    claimedCoinDates: Array.isArray(parsed?.claimedCoinDates)
+      ? Array.from(
+          new Set(parsed.claimedCoinDates.filter((d) => isValidISODate(d)))
+        ).sort()
       : []
   };
 }

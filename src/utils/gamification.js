@@ -69,6 +69,7 @@ export const CAT_ACCESSORIES = [
     name: 'แบบธรรมชาติ',
     emoji: '🐱',
     coinCost: 0,
+    shopExclusive: false,
     unlockHint: 'พร้อมใช้ตั้งแต่เริ่มต้น',
     isUnlocked: () => true
   },
@@ -77,14 +78,25 @@ export const CAT_ACCESSORIES = [
     name: 'โบว์แดงน่ารัก',
     emoji: '🎀',
     coinCost: 20,
+    shopExclusive: false,
     unlockHint: 'จดรายจ่ายหรือเติมงบ 1 ครั้ง',
     isUnlocked: ({ checkInDays, totalTopUp }) => checkInDays >= 1 || totalTopUp > 0
+  },
+  {
+    id: 'flower',
+    name: 'ดอกซากุระทัดหู',
+    emoji: '🌸',
+    coinCost: 35,
+    shopExclusive: true,
+    unlockHint: 'พิเศษเฉพาะร้านเหรียญ • 35 เหรียญ',
+    isUnlocked: () => false
   },
   {
     id: 'scarf',
     name: 'ผ้าพันคออบอุ่น',
     emoji: '🧣',
     coinCost: 45,
+    shopExclusive: false,
     unlockHint: 'น้องส้มถึง Lv.2 หรือใช้ 45 เหรียญ',
     isUnlocked: ({ level }) => level >= 2
   },
@@ -93,14 +105,25 @@ export const CAT_ACCESSORIES = [
     name: 'แว่นกันแดดสุดคูล',
     emoji: '🕶️',
     coinCost: 60,
+    shopExclusive: false,
     unlockHint: 'คุมงบติดกัน 3 วัน หรือประหยัด 100 ฿',
     isUnlocked: ({ bestStreak, netSaved }) => bestStreak >= 3 || netSaved >= 100
+  },
+  {
+    id: 'headphones',
+    name: 'หูฟังชิลๆ',
+    emoji: '🎧',
+    coinCost: 75,
+    shopExclusive: true,
+    unlockHint: 'พิเศษเฉพาะร้านเหรียญ • 75 เหรียญ',
+    isUnlocked: () => false
   },
   {
     id: 'chef',
     name: 'หมวกเชฟนักกิน',
     emoji: '👨‍🍳',
     coinCost: 80,
+    shopExclusive: false,
     unlockHint: 'จัดมื้อพิเศษสำเร็จ 1 มื้อ หรือใช้ 80 เหรียญ',
     isUnlocked: ({ treatsCompleted }) => treatsCompleted >= 1
   },
@@ -109,10 +132,63 @@ export const CAT_ACCESSORIES = [
     name: 'มงกุฎเจ้าพ่อคุมงบ',
     emoji: '👑',
     coinCost: 140,
+    shopExclusive: false,
     unlockHint: 'ประหยัดครบ 500 ฿ หรือจัดมื้อพิเศษ 3 มื้อ',
     isUnlocked: ({ netSaved, treatsCompleted }) => netSaved >= 500 || treatsCompleted >= 3
   }
 ];
+
+function dailyClaimRewardForStreakDay(dayIndex) {
+  if (dayIndex <= 1) return 10;
+  if (dayIndex === 2) return 15;
+  return 20;
+}
+
+/**
+ * Computes total coins earned from daily check-in claims, current claim streak,
+ * and today's claimable reward.
+ */
+export function computeDailyCoinBonus(claimedCoinDates = [], todayISO = getTodayISO()) {
+  const validSorted = Array.from(
+    new Set((Array.isArray(claimedCoinDates) ? claimedCoinDates : []).filter(isValidISODate))
+  ).sort();
+
+  let dailyBonusCoins = 0;
+  let running = 0;
+  let prevISO = null;
+
+  for (const iso of validSorted) {
+    if (prevISO && addDaysISO(prevISO, 1) === iso) {
+      running += 1;
+    } else {
+      running = 1;
+    }
+    dailyBonusCoins += dailyClaimRewardForStreakDay(running);
+    prevISO = iso;
+  }
+
+  const claimedSet = new Set(validSorted);
+  const claimedToday = claimedSet.has(todayISO);
+
+  let claimStreak = 0;
+  let cursor = claimedToday ? todayISO : addDaysISO(todayISO, -1);
+  while (claimedSet.has(cursor)) {
+    claimStreak += 1;
+    cursor = addDaysISO(cursor, -1);
+  }
+
+  const nextDailyClaimReward = claimedToday
+    ? dailyClaimRewardForStreakDay(claimStreak)
+    : dailyClaimRewardForStreakDay(claimStreak + 1);
+
+  return {
+    dailyBonusCoins,
+    claimedToday,
+    claimStreak,
+    totalClaimedDays: validSorted.length,
+    nextDailyClaimReward
+  };
+}
 
 /**
  * Computes current & best budget-keeping streaks, logging consistency streaks,
@@ -121,7 +197,6 @@ export const CAT_ACCESSORIES = [
 export function computeStreakAndCalendar(dailyLogs = [], todayISO = getTodayISO()) {
   const logs = Array.isArray(dailyLogs) ? dailyLogs : [];
 
-  // Group meal-by-meal logs by date ISO
   const dayMap = new Map();
   for (const log of logs) {
     const dateISO = isValidISODate(log.loggedDateISO) ? log.loggedDateISO : null;
@@ -151,7 +226,6 @@ export function computeStreakAndCalendar(dailyLogs = [], todayISO = getTodayISO(
       entry.expectedDaily > 0 ? entry.totalSpent <= entry.expectedDaily : true;
   }
 
-  // Build 7-day history strip (oldest -> today)
   const last7Days = [];
   for (let offset = -6; offset <= 0; offset += 1) {
     const iso = addDaysISO(todayISO, offset);
@@ -178,7 +252,6 @@ export function computeStreakAndCalendar(dailyLogs = [], todayISO = getTodayISO(
     });
   }
 
-  // Compute current & best within-budget streak
   const checkInDates = Array.from(dayMap.entries())
     .filter(([, info]) => info.hasRegularCheckIn)
     .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));
@@ -213,7 +286,6 @@ export function computeStreakAndCalendar(dailyLogs = [], todayISO = getTodayISO(
     cursorISO = addDaysISO(cursorISO, -1);
   }
 
-  // Compute consistency logging streak (rewards regular logging regardless of over-budget)
   const allLoggedDates = Array.from(dayMap.keys()).sort((a, b) => (a < b ? -1 : a > b ? 1 : 0));
   let bestLoggingStreak = 0;
   let runningLog = 0;
@@ -247,18 +319,22 @@ export function computeStreakAndCalendar(dailyLogs = [], todayISO = getTodayISO(
 }
 
 /**
- * Computes Nong Som's XP, Level, Achievements, and Paw Coins balance.
- * Rewards consistent logging & responsible planning (never encourages under-eating).
+ * Computes Nong Som's XP, Level, Achievements, and full Paw Coins economy.
+ * Rewards consistent logging, daily check-in & responsible planning (never under-eating).
  */
 export function computeNongSomProgress({
   dailyLogs = [],
   stats,
   streakInfo,
-  purchasedAccessories = []
+  purchasedAccessories = [],
+  claimedCoinDates = [],
+  todayISO = getTodayISO()
 }) {
   const logs = Array.isArray(dailyLogs) ? dailyLogs : [];
   const totalMealsLogged = logs.filter((l) => l && !l.isTopUp).length;
   const totalLoggedDays = streakInfo.totalLoggedDays || stats.checkInDays || 0;
+
+  const dailyBonus = computeDailyCoinBonus(claimedCoinDates, todayISO);
 
   const achievementMetrics = {
     totalMealsLogged,
@@ -275,13 +351,13 @@ export function computeNongSomProgress({
 
   const unlockedAchievements = achievements.filter((a) => a.unlocked);
 
-  // XP rewards consistent daily logging, staying on plan, and achieving planned treats
   const xp =
     totalLoggedDays * 20 +
     Math.min(totalMealsLogged, 120) * 5 +
     (stats.daysWithinBudget || 0) * 10 +
     (stats.treatsCompleted || 0) * 35 +
-    (streakInfo.bestLoggingStreak || 0) * 12;
+    (streakInfo.bestLoggingStreak || 0) * 12 +
+    dailyBonus.totalClaimedDays * 5;
 
   let currentLevelObj = CAT_LEVELS[0];
   let nextLevelObj = CAT_LEVELS[1] || null;
@@ -299,9 +375,11 @@ export function computeNongSomProgress({
     ? 100
     : Math.min(100, Math.max(4, Math.round((xpInLevel / xpSpan) * 100)));
 
+  const loggingCoins = totalLoggedDays * 15;
+  const treatCoins = (stats.treatsCompleted || 0) * 25;
   const achievementCoins = unlockedAchievements.reduce((sum, a) => sum + a.rewardCoins, 0);
   const totalCoinsEarned =
-    totalLoggedDays * 15 + (stats.treatsCompleted || 0) * 25 + achievementCoins;
+    dailyBonus.dailyBonusCoins + loggingCoins + treatCoins + achievementCoins;
 
   const purchasedSet = new Set(Array.isArray(purchasedAccessories) ? purchasedAccessories : []);
   const spentCoins = CAT_ACCESSORIES.reduce(
@@ -324,6 +402,19 @@ export function computeNongSomProgress({
     loggingStreak: streakInfo.currentLoggingStreak || 0,
     totalCoinsEarned,
     coinBalance,
+    coinSummary: {
+      dailyBonusCoins: dailyBonus.dailyBonusCoins,
+      loggingCoins,
+      treatCoins,
+      achievementCoins,
+      totalCoinsEarned,
+      spentCoins,
+      coinBalance,
+      claimedToday: dailyBonus.claimedToday,
+      claimStreak: dailyBonus.claimStreak,
+      totalClaimedDays: dailyBonus.totalClaimedDays,
+      nextDailyClaimReward: dailyBonus.nextDailyClaimReward
+    },
     achievements,
     unlockedAchievementsCount: unlockedAchievements.length
   };

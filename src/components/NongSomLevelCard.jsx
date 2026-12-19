@@ -1,8 +1,9 @@
 import React from 'react';
-import { Award, Coins, Shirt, Check } from 'lucide-react';
+import { Award, Coins, Shirt, Check, Gift } from 'lucide-react';
 import { formatBaht } from '../utils/calculator';
 
-export default function NongSomLevelCard({ progress, onOpenWardrobe }) {
+export default function NongSomLevelCard({ progress, onOpenWardrobe, onClaimDailyCoins }) {
+  const coinSummary = progress.coinSummary;
   return (
     <section className="card level-card" aria-label="เลเวลน้องส้มและความสำเร็จ">
       <div className="card-header" style={{ marginBottom: 12 }}>
@@ -22,7 +23,7 @@ export default function NongSomLevelCard({ progress, onOpenWardrobe }) {
           onClick={onOpenWardrobe}
         >
           <Shirt size={14} />
-          <span>แลกชุด</span>
+          <span>ร้านค้าชุด</span>
         </button>
       </div>
 
@@ -36,10 +37,15 @@ export default function NongSomLevelCard({ progress, onOpenWardrobe }) {
             <strong className="level-title">{progress.levelTitle}</strong>
           </div>
 
-          <span className="level-coin-chip num" title="เหรียญอุ้งเท้าที่ใช้แลกชุดให้น้องส้มได้">
+          <button
+            type="button"
+            className="level-coin-chip num"
+            onClick={onOpenWardrobe}
+            title="กดเพื่อเปิดร้านค้าเหรียญอุ้งเท้า"
+          >
             <Coins size={13} color="#e86f3a" />
             {formatBaht(progress.coinBalance)} 🐾
-          </span>
+          </button>
         </div>
 
         <div className="level-xp-track" aria-label="ความคืบหน้าเลเวลถัดไป">
@@ -57,6 +63,23 @@ export default function NongSomLevelCard({ progress, onOpenWardrobe }) {
               : `อีก ${formatBaht(progress.xpToNext)} XP → ${progress.nextLevelTitle}`}
           </span>
         </div>
+
+        {coinSummary && !coinSummary.claimedToday && onClaimDailyCoins && (
+          <button
+            type="button"
+            className="daily-coin-strip"
+            style={{ marginTop: 10 }}
+            onClick={onClaimDailyCoins}
+          >
+            <span className="daily-coin-left">
+              <Gift size={14} color="#e86f3a" />
+              <span>
+                เช็กอินรายวัน รับฟรี <strong className="num">+{coinSummary.nextDailyClaimReward} 🐾</strong>
+              </span>
+            </span>
+            <span className="daily-coin-cta">รับเลย</span>
+          </button>
+        )}
       </div>
 
       {/* Achievements Grid */}

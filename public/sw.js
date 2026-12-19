@@ -1,9 +1,12 @@
-const CACHE_NAME = 'kindaimai-pwa-v2';
+const CACHE_NAME = 'kindaimai-pwa-v3';
 const PRECACHE_URLS = [
   '/',
   '/index.html',
   '/manifest.webmanifest',
   '/favicon.svg',
+  '/apple-touch-icon.png',
+  '/icon-192.png',
+  '/icon-512.png',
   '/privacy.html'
 ];
 
