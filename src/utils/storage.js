@@ -136,28 +136,33 @@ function sanitizeDailyLogs(list) {
     });
 }
 
+export function sanitizeAppState(parsed) {
+  const defaults = createDefaultState();
+  if (!parsed || typeof parsed !== 'object') return defaults;
+  return {
+    budget: {
+      remainingBudget: toFiniteNonNegative(
+        parsed?.budget?.remainingBudget,
+        defaults.budget.remainingBudget
+      ),
+      daysLeft: toSafeDays(parsed?.budget?.daysLeft, defaults.budget.daysLeft),
+      survivalFloor: toFiniteNonNegative(
+        parsed?.budget?.survivalFloor,
+        defaults.budget.survivalFloor
+      )
+    },
+    treatDraft: sanitizeTreatDraft(parsed?.treatDraft),
+    plannedTreats: sanitizePlannedTreats(parsed?.plannedTreats),
+    dailyLogs: sanitizeDailyLogs(parsed?.dailyLogs)
+  };
+}
+
 export function loadAppState() {
   const defaults = createDefaultState();
   try {
     const raw = window.localStorage.getItem(STORAGE_KEY);
     if (!raw) return defaults;
-    const parsed = JSON.parse(raw);
-    return {
-      budget: {
-        remainingBudget: toFiniteNonNegative(
-          parsed?.budget?.remainingBudget,
-          defaults.budget.remainingBudget
-        ),
-        daysLeft: toSafeDays(parsed?.budget?.daysLeft, defaults.budget.daysLeft),
-        survivalFloor: toFiniteNonNegative(
-          parsed?.budget?.survivalFloor,
-          defaults.budget.survivalFloor
-        )
-      },
-      treatDraft: sanitizeTreatDraft(parsed?.treatDraft),
-      plannedTreats: sanitizePlannedTreats(parsed?.plannedTreats),
-      dailyLogs: sanitizeDailyLogs(parsed?.dailyLogs)
-    };
+    return sanitizeAppState(JSON.parse(raw));
   } catch {
     return defaults;
   }

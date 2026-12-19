@@ -1,11 +1,22 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { RotateCcw, Home, Sparkles, SlidersHorizontal } from 'lucide-react';
+import {
+  RotateCcw,
+  Home,
+  Sparkles,
+  SlidersHorizontal,
+  LogIn,
+  LogOut,
+  Cloud,
+  CloudOff,
+  Loader2
+} from 'lucide-react';
 import CatMascotCard from './components/CatMascotCard.jsx';
 import BudgetSetupCard from './components/BudgetSetupCard.jsx';
 import SpecialMissionCard from './components/SpecialMissionCard.jsx';
 import TreatSimulator from './components/TreatSimulator.jsx';
 import PlannedTreatsPanel from './components/PlannedTreatsPanel.jsx';
 import DailyCheckInPanel from './components/DailyCheckInPanel.jsx';
+import AuthModal from './components/AuthModal.jsx';
 import {
   simulateTreat,
   computeActivePlan,
@@ -19,6 +30,8 @@ import {
   saveAppState,
   resetAppState
 } from './utils/storage.js';
+import { supabase, isSupabaseConfigured, signOutUser } from './lib/supabase.js';
+import { fetchCloudState, upsertCloudState } from './utils/cloudSync.js';
 
 function createId(prefix) {
   if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
@@ -44,8 +57,18 @@ export default function App() {
   const [preferActualMascot, setPreferActualMascot] = useState(false);
   const [catReaction, setCatReaction] = useState(null);
   const [mobileTab, setMobileTab] = useState('home'); // 'home' | 'simulate' | 'settings'
+  const [authModalOpen, setAuthModalOpen] = useState(false);
+  const [authUser, setAuthUser] = useState(null);
+  const [syncStatus, setSyncStatus] = useState('local'); // 'local' | 'loading' | 'saving' | 'synced' | 'error'
+
   const reactionTimerRef = useRef(null);
   const petIndexRef = useRef(0);
+  const appStateRef = useRef(appState);
+  const cloudHydratedUserIdRef = useRef(null);
+  const skipNextCloudSaveRef = useRef(false);
+  const cloudSaveTimerRef = useRef(null);
+
+  appStateRef.current = appState;
 
   const triggerReaction = (reactionPayload, durationMs = 3600) => {
     if (reactionTimerRef.current) {
@@ -60,15 +83,137 @@ export default function App() {
 
   useEffect(() => {
     return () => {
-      if (reactionTimerRef.current) {
-        clearTimeout(reactionTimerRef.current);
-      }
+      if (reactionTimerRef.current) clearTimeout(reactionTimerRef.current);
+      if (cloudSaveTimerRef.current) clearTimeout(cloudSaveTimerRef.current);
     };
   }, []);
 
+  // Always keep local cache updated
   useEffect(() => {
     saveAppState(appState);
   }, [appState]);
+
+  // Listen for Supabase Auth session changes
+  useEffect(() => {
+    if (!supabase) return undefined;
+    let active = true;
+
+    supabase.auth.getSession().then(({ data }) => {
+      if (!active) return;
+      setAuthUser(data?.session?.user ?? null);
+    });
+
+    const { data: listener } = supabase.auth.onAuthStateChange((_event, session) => {
+      if (!active) return;
+      const nextUser = session?.user ?? null;
+      setAuthUser(nextUser);
+      if (nextUser) {
+        setAuthModalOpen(false);
+      }
+    });
+
+    return () => {
+      active = false;
+      listener?.subscription?.unsubscribe();
+    };
+  }, []);
+
+  // Hydrate or initialize cloud data when user logs in
+  useEffect(() => {
+    if (!supabase || !authUser?.id) {
+      cloudHydratedUserIdRef.current = null;
+      setSyncStatus('local');
+      return undefined;
+    }
+
+    let cancelled = false;
+    const userId = authUser.id;
+    setSyncStatus('loading');
+
+    fetchCloudState(userId)
+      .then(async (result) => {
+        if (cancelled) return;
+        if (result.found && result.state) {
+          skipNextCloudSaveRef.current = true;
+          setAppState(result.state);
+          cloudHydratedUserIdRef.current = userId;
+          setSyncStatus('synced');
+        } else {
+          // Brand-new account: migrate current local state up to cloud
+          await upsertCloudState(userId, appStateRef.current);
+          if (cancelled) return;
+          cloudHydratedUserIdRef.current = userId;
+          setSyncStatus('synced');
+        }
+      })
+      .catch(() => {
+        if (!cancelled) {
+          setSyncStatus('error');
+        }
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [authUser?.id]);
+
+  // Debounced auto-save to Supabase whenever appState updates while logged in
+  useEffect(() => {
+    if (!supabase || !authUser?.id) return undefined;
+    if (cloudHydratedUserIdRef.current !== authUser.id) return undefined;
+
+    if (skipNextCloudSaveRef.current) {
+      skipNextCloudSaveRef.current = false;
+      return undefined;
+    }
+
+    if (cloudSaveTimerRef.current) {
+      clearTimeout(cloudSaveTimerRef.current);
+    }
+
+    setSyncStatus('saving');
+    const userId = authUser.id;
+    const payload = appState;
+
+    cloudSaveTimerRef.current = setTimeout(() => {
+      upsertCloudState(userId, payload)
+        .then(() => {
+          if (cloudHydratedUserIdRef.current === userId) {
+            setSyncStatus('synced');
+          }
+        })
+        .catch(() => {
+          if (cloudHydratedUserIdRef.current === userId) {
+            setSyncStatus('error');
+          }
+        });
+    }, 650);
+
+    return () => {
+      if (cloudSaveTimerRef.current) {
+        clearTimeout(cloudSaveTimerRef.current);
+      }
+    };
+  }, [appState, authUser?.id]);
+
+  const handleSignOut = async () => {
+    try {
+      cloudHydratedUserIdRef.current = null;
+      await signOutUser();
+      setAuthUser(null);
+      setSyncStatus('local');
+      triggerReaction(
+        {
+          mood: 'happy',
+          speech: 'ออกจากระบบแล้วนะ กลับมาบันทึกในเครื่องให้เหมือนเดิมเหมียว!',
+          sourceLabel: 'ออกจากระบบแล้ว'
+        },
+        2800
+      );
+    } catch {
+      // Keep UI responsive
+    }
+  };
 
   const activePlan = useMemo(
     () =>
@@ -469,13 +614,67 @@ export default function App() {
           </div>
 
           <div className="topbar-actions">
-            <div
-              className="demo-pill"
-              title="ข้อมูลเก็บไว้ในเครื่องนี้ เตรียมพร้อมสำหรับเชื่อมระบบล็อกอินในขั้นถัดไป"
-            >
-              <span className="demo-dot" />
-              <span>Demo</span>
-            </div>
+            {authUser ? (
+              <div className="user-account-pill">
+                {authUser.user_metadata?.avatar_url ? (
+                  <img
+                    src={authUser.user_metadata.avatar_url}
+                    alt=""
+                    className="user-avatar-img"
+                    referrerPolicy="no-referrer"
+                  />
+                ) : (
+                  <span className="user-avatar-fallback">
+                    {(authUser.user_metadata?.full_name || authUser.email || 'U')[0].toUpperCase()}
+                  </span>
+                )}
+                <span className="user-display-name">
+                  {(authUser.user_metadata?.full_name || authUser.email || '').split(' ')[0]}
+                </span>
+                <span
+                  className={`sync-badge sync-${syncStatus}`}
+                  title={
+                    syncStatus === 'synced'
+                      ? 'ซิงก์ข้อมูลกับคลาวด์แล้ว'
+                      : syncStatus === 'saving' || syncStatus === 'loading'
+                        ? 'กำลังซิงก์ข้อมูล...'
+                        : 'ซิงก์ไม่สำเร็จ (ตรวจสอบ schema.sql ใน Supabase)'
+                  }
+                >
+                  {syncStatus === 'saving' || syncStatus === 'loading' ? (
+                    <Loader2 size={12} className="spin" />
+                  ) : syncStatus === 'error' ? (
+                    <CloudOff size={12} />
+                  ) : (
+                    <Cloud size={12} />
+                  )}
+                </span>
+                <button
+                  type="button"
+                  className="signout-mini-btn"
+                  onClick={handleSignOut}
+                  title="ออกจากระบบ"
+                  aria-label="ออกจากระบบ"
+                >
+                  <LogOut size={13} />
+                </button>
+              </div>
+            ) : (
+              <button
+                type="button"
+                className="login-pill-btn"
+                onClick={() => setAuthModalOpen(true)}
+                title={
+                  isSupabaseConfigured
+                    ? 'เข้าสู่ระบบด้วย Google เพื่อซิงก์ข้อมูลข้ามเครื่อง'
+                    : 'เข้าสู่ระบบด้วย Google (รอตั้งค่า Supabase ใน .env.local)'
+                }
+              >
+                <LogIn size={14} />
+                <span>เข้าสู่ระบบ</span>
+              </button>
+            )}
+
             <button type="button" className="icon-btn" onClick={handleResetDemo} title="รีเซ็ตค่าเริ่มต้น">
               <RotateCcw size={14} />
               <span className="btn-label-desktop">รีเซ็ต</span>
@@ -604,6 +803,8 @@ export default function App() {
           <span>ตั้งค่างบ</span>
         </button>
       </nav>
+
+      <AuthModal open={authModalOpen} onClose={() => setAuthModalOpen(false)} />
     </div>
   );
 }
