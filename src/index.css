@@ -119,8 +119,14 @@ input {
   border: 1px solid #fbd2b6;
   display: grid;
   place-items: center;
-  font-size: 20px;
+  overflow: hidden;
   box-shadow: 0 3px 10px rgba(232, 111, 58, 0.12);
+}
+
+.brand-icon-img {
+  width: 100%;
+  height: 100%;
+  display: block;
 }
 
 .brand-title {
@@ -2336,18 +2342,26 @@ input {
     display: none;
   }
 
-  /* Tab 1: Home (Hero + Mission + Check-in) */
+  /* Tab 1: Home (Hero + Stats + Mission + Check-in) */
   .main-container.mobile-tab-home .slot-home-hero {
     display: block;
     order: 1;
+    animation: tabFadeIn 0.2s ease;
   }
   .main-container.mobile-tab-home .slot-mission {
     display: block;
     order: 2;
+    animation: tabFadeIn 0.2s ease;
+  }
+  .main-container.mobile-tab-home .slot-stats {
+    display: block;
+    order: 3;
+    animation: tabFadeIn 0.2s ease;
   }
   .main-container.mobile-tab-home .slot-checkin {
     display: block;
-    order: 3;
+    order: 4;
+    animation: tabFadeIn 0.2s ease;
   }
 
   /* Tab 2: Simulate (Compact Sticky Live Nong Som + Simulator + Planned List) */
@@ -2357,24 +2371,29 @@ input {
     position: sticky;
     top: 66px;
     z-index: 15;
+    animation: tabFadeIn 0.2s ease;
   }
   .main-container.mobile-tab-simulate .slot-simulator {
     display: block;
     order: 2;
+    animation: tabFadeIn 0.2s ease;
   }
   .main-container.mobile-tab-simulate .slot-planned {
     display: block;
     order: 3;
+    animation: tabFadeIn 0.2s ease;
   }
 
   /* Tab 3: Settings (Budget Setup + Planned List) */
   .main-container.mobile-tab-settings .slot-settings {
     display: block;
     order: 1;
+    animation: tabFadeIn 0.2s ease;
   }
   .main-container.mobile-tab-settings .slot-planned {
     display: block;
     order: 2;
+    animation: tabFadeIn 0.2s ease;
   }
 
   /* Mobile Floating Glass Bottom Navigation */
@@ -2827,5 +2846,300 @@ input {
 
   .btn-label-desktop {
     display: none;
+  }
+}
+
+/* ======================================================
+   Monthly Stats Bento, Top-Up Segmented Control, Confirm Modal, Toast & Footer
+   ====================================================== */
+.stats-card {
+  padding: 14px 16px;
+}
+
+.stats-bento {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.stat-tile {
+  padding: 10px 10px;
+  border-radius: 14px;
+  background: var(--surface-subtle);
+  border: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.stat-label {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 0.7rem;
+  font-weight: 600;
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+
+.stat-value {
+  font-size: 1.05rem;
+  font-weight: 800;
+  color: var(--text);
+  line-height: 1.2;
+}
+
+.stat-value.val-safe {
+  color: var(--safe);
+}
+
+.stat-value.val-danger {
+  color: var(--danger);
+}
+
+.stat-value.val-accent {
+  color: var(--primary);
+}
+
+.stat-sub {
+  font-size: 0.67rem;
+  color: var(--text-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* Segmented Control (Spend vs Top-up) */
+.segmented-control {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 4px;
+  padding: 4px;
+  border-radius: 14px;
+  background: var(--surface-muted);
+  margin-bottom: 14px;
+}
+
+.segment-btn {
+  border: none;
+  background: transparent;
+  color: var(--text-secondary);
+  padding: 8px 10px;
+  border-radius: 10px;
+  font-size: 0.82rem;
+  font-weight: 600;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  transition: all 0.16s ease;
+}
+
+.segment-btn.active {
+  background: #ffffff;
+  color: var(--text);
+  box-shadow: 0 2px 8px rgba(36, 30, 26, 0.08);
+}
+
+.segment-btn.active.segment-topup {
+  color: var(--safe);
+}
+
+.quick-chip-topup:hover {
+  border-color: var(--safe);
+  color: var(--safe);
+  background: var(--safe-bg);
+}
+
+.btn-topup-submit {
+  background: var(--safe);
+}
+
+.btn-topup-submit:hover:not(:disabled) {
+  background: #216e53;
+  box-shadow: 0 6px 18px rgba(42, 133, 101, 0.24);
+}
+
+.checked-today-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 0.68rem;
+  font-weight: 700;
+  background: var(--safe-bg);
+  color: var(--safe);
+  border: 1px solid var(--safe-border);
+}
+
+/* Confirm Reset Modal */
+.confirm-modal-card {
+  max-width: 380px;
+}
+
+.confirm-icon-wrap {
+  width: 52px;
+  height: 52px;
+  margin: 0 auto 12px;
+  border-radius: 16px;
+  background: var(--danger-bg);
+  border: 1px solid var(--danger-border);
+  display: grid;
+  place-items: center;
+}
+
+.confirm-actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+
+.confirm-cancel-btn {
+  min-height: 44px;
+  padding: 10px 14px;
+  border-radius: 13px;
+  border: 1.5px solid var(--border-strong);
+  background: var(--surface);
+  color: var(--text-secondary);
+  font-size: 0.88rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.confirm-cancel-btn:hover {
+  background: var(--surface-muted);
+  color: var(--text);
+}
+
+.confirm-danger-btn {
+  min-height: 44px;
+  padding: 10px 14px;
+  border-radius: 13px;
+  border: none;
+  background: var(--danger);
+  color: #ffffff;
+  font-size: 0.88rem;
+  font-weight: 600;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  transition: all 0.15s ease;
+}
+
+.confirm-danger-btn:hover {
+  background: #be333e;
+  box-shadow: 0 6px 16px rgba(214, 69, 80, 0.25);
+}
+
+/* Toast Notification */
+.toast-pill {
+  position: fixed;
+  left: 50%;
+  bottom: 24px;
+  transform: translateX(-50%);
+  z-index: 90;
+  padding: 10px 18px;
+  border-radius: 999px;
+  background: rgba(36, 30, 26, 0.92);
+  color: #ffffff;
+  font-size: 0.82rem;
+  font-weight: 600;
+  box-shadow: 0 12px 28px rgba(36, 30, 26, 0.22);
+  max-width: calc(100vw - 32px);
+  text-align: center;
+  animation: toastSlideUp 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@keyframes toastSlideUp {
+  from {
+    opacity: 0;
+    transform: translate(-50%, 12px);
+  }
+  to {
+    opacity: 1;
+    transform: translate(-50%, 0);
+  }
+}
+
+@keyframes tabFadeIn {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+/* Official Minimal Footer */
+.app-footer {
+  margin-top: auto;
+  border-top: 1px solid rgba(237, 231, 222, 0.8);
+  background: rgba(250, 248, 244, 0.65);
+}
+
+.app-footer-inner {
+  max-width: 1120px;
+  margin: 0 auto;
+  padding: 16px 22px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  font-size: 0.77rem;
+  color: var(--text-muted);
+}
+
+.footer-links {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.footer-action {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  border: none;
+  background: transparent;
+  color: var(--text-secondary);
+  font-size: 0.77rem;
+  font-weight: 600;
+  cursor: pointer;
+  padding: 4px 6px;
+  border-radius: 8px;
+}
+
+.footer-action:hover {
+  color: var(--primary);
+  background: var(--primary-tint);
+}
+
+.footer-link {
+  color: var(--text-secondary);
+  text-decoration: none;
+  font-weight: 500;
+}
+
+.footer-link:hover {
+  color: var(--primary);
+  text-decoration: underline;
+}
+
+@media (max-width: 860px) {
+  .toast-pill {
+    bottom: calc(92px + env(safe-area-inset-bottom));
+  }
+
+  .app-footer {
+    padding-bottom: calc(82px + env(safe-area-inset-bottom));
   }
 }

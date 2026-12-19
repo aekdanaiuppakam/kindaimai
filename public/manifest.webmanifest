@@ -1,0 +1,18 @@
+{
+  "name": "กินได้มั้ย? — วางแผนงบค่ากินกับน้องส้ม",
+  "short_name": "กินได้มั้ย?",
+  "description": "ตัวช่วยคำนวณงบค่ากินรายวัน วางแผนเก็บเงินกินมื้อพิเศษ และเช็กอินค่ากินพร้อมน้องส้ม",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#FAF8F4",
+  "theme_color": "#FAF8F4",
+  "lang": "th",
+  "icons": [
+    {
+      "src": "/favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

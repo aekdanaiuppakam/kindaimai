@@ -8,19 +8,27 @@ import {
   LogOut,
   Cloud,
   CloudOff,
-  Loader2
+  Loader2,
+  Share2
 } from 'lucide-react';
 import CatMascotCard from './components/CatMascotCard.jsx';
 import BudgetSetupCard from './components/BudgetSetupCard.jsx';
 import SpecialMissionCard from './components/SpecialMissionCard.jsx';
+import MonthlyStatsCard from './components/MonthlyStatsCard.jsx';
 import TreatSimulator from './components/TreatSimulator.jsx';
 import PlannedTreatsPanel from './components/PlannedTreatsPanel.jsx';
 import DailyCheckInPanel from './components/DailyCheckInPanel.jsx';
 import AuthModal from './components/AuthModal.jsx';
+import ConfirmResetModal from './components/ConfirmResetModal.jsx';
 import {
   simulateTreat,
   computeActivePlan,
   allocateDailyProgress,
+  syncStateWithCalendar,
+  computeMonthlyStats,
+  addDaysISO,
+  getTodayISO,
+  isValidISODate,
   formatBaht
 } from './utils/calculator.js';
 import { resolveMascotState, PET_LINES } from './utils/mascot.js';
@@ -50,7 +58,12 @@ function formatNowLabel() {
 }
 
 export default function App() {
-  const [appState, setAppState] = useState(() => loadAppState());
+  const initialSyncRef = useRef(null);
+  if (initialSyncRef.current === null) {
+    initialSyncRef.current = syncStateWithCalendar(loadAppState());
+  }
+
+  const [appState, setAppState] = useState(() => initialSyncRef.current.state);
   const [resetToken, setResetToken] = useState(0);
   const [lockMode, setLockMode] = useState('countdown');
   const [lockNotice, setLockNotice] = useState(null);
@@ -58,10 +71,13 @@ export default function App() {
   const [catReaction, setCatReaction] = useState(null);
   const [mobileTab, setMobileTab] = useState('home'); // 'home' | 'simulate' | 'settings'
   const [authModalOpen, setAuthModalOpen] = useState(false);
+  const [resetModalOpen, setResetModalOpen] = useState(false);
   const [authUser, setAuthUser] = useState(null);
   const [syncStatus, setSyncStatus] = useState('local'); // 'local' | 'loading' | 'saving' | 'synced' | 'error'
+  const [toastMsg, setToastMsg] = useState(null);
 
   const reactionTimerRef = useRef(null);
+  const toastTimerRef = useRef(null);
   const petIndexRef = useRef(0);
   const appStateRef = useRef(appState);
   const cloudHydratedUserIdRef = useRef(null);
@@ -69,6 +85,15 @@ export default function App() {
   const cloudSaveTimerRef = useRef(null);
 
   appStateRef.current = appState;
+
+  const showToast = (message, durationMs = 3000) => {
+    if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
+    setToastMsg(message);
+    toastTimerRef.current = setTimeout(() => {
+      setToastMsg(null);
+      toastTimerRef.current = null;
+    }, durationMs);
+  };
 
   const triggerReaction = (reactionPayload, durationMs = 3600) => {
     if (reactionTimerRef.current) {
@@ -82,8 +107,15 @@ export default function App() {
   };
 
   useEffect(() => {
+    if (initialSyncRef.current?.rolledDays > 0) {
+      showToast(
+        `อัปเดตวันตามปฏิทินแล้ว (ผ่านมา ${initialSyncRef.current.rolledDays} วัน • เหลือ ${initialSyncRef.current.state.budget.daysLeft} วัน)`,
+        4000
+      );
+    }
     return () => {
       if (reactionTimerRef.current) clearTimeout(reactionTimerRef.current);
+      if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
       if (cloudSaveTimerRef.current) clearTimeout(cloudSaveTimerRef.current);
     };
   }, []);
@@ -134,12 +166,18 @@ export default function App() {
       .then(async (result) => {
         if (cancelled) return;
         if (result.found && result.state) {
-          skipNextCloudSaveRef.current = true;
-          setAppState(result.state);
+          const synced = syncStateWithCalendar(result.state);
+          skipNextCloudSaveRef.current = !synced.changed;
+          setAppState(synced.state);
           cloudHydratedUserIdRef.current = userId;
           setSyncStatus('synced');
+          if (synced.rolledDays > 0) {
+            showToast(
+              `ซิงก์คลาวด์และอัปเดตวันตามปฏิทินแล้ว (เหลือ ${synced.state.budget.daysLeft} วัน)`,
+              3800
+            );
+          }
         } else {
-          // Brand-new account: migrate current local state up to cloud
           await upsertCloudState(userId, appStateRef.current);
           if (cancelled) return;
           cloudHydratedUserIdRef.current = userId;
@@ -198,20 +236,51 @@ export default function App() {
 
   const handleSignOut = async () => {
     try {
+      if (cloudSaveTimerRef.current) clearTimeout(cloudSaveTimerRef.current);
       cloudHydratedUserIdRef.current = null;
       await signOutUser();
+      const fresh = resetAppState();
       setAuthUser(null);
       setSyncStatus('local');
+      setAppState(fresh);
+      setLockMode('countdown');
+      setLockNotice(null);
+      setPreferActualMascot(false);
+      setResetToken((prev) => prev + 1);
+      showToast('ออกจากระบบและเคลียร์ข้อมูลค้างในเครื่องแล้ว');
       triggerReaction(
         {
           mood: 'happy',
-          speech: 'ออกจากระบบแล้วนะ กลับมาบันทึกในเครื่องให้เหมือนเดิมเหมียว!',
+          speech: 'ออกจากระบบเรียบร้อยแล้ว กลับมาใช้โหมดส่วนตัวในเครื่องนะเหมียว!',
           sourceLabel: 'ออกจากระบบแล้ว'
         },
         2800
       );
     } catch {
-      // Keep UI responsive
+      showToast('ไม่สามารถออกจากระบบได้ ลองใหม่อีกครั้งนะ');
+    }
+  };
+
+  const handleShareApp = async () => {
+    const shareUrl = window.location.origin;
+    const shareData = {
+      title: 'กินได้มั้ย? — วางแผนงบค่ากินกับน้องส้ม',
+      text: 'ลองใช้เว็บช่วยคำนวณงบค่ากินกับน้องส้มดูสิ! อยากกินชาบูต้องเก็บวันละกี่บาท รู้ทันทีเลย 🐱🍲',
+      url: shareUrl
+    };
+
+    try {
+      if (typeof navigator !== 'undefined' && typeof navigator.share === 'function') {
+        await navigator.share(shareData);
+        return;
+      }
+      if (navigator?.clipboard?.writeText) {
+        await navigator.clipboard.writeText(shareUrl);
+        showToast('คัดลอกลิงก์เว็บแล้ว ส่งให้เพื่อนลองเล่นได้เลย!');
+        return;
+      }
+    } catch {
+      // User dismissed share sheet or clipboard denied
     }
   };
 
@@ -224,6 +293,11 @@ export default function App() {
         plannedTreats: appState.plannedTreats
       }),
     [appState.budget, appState.plannedTreats]
+  );
+
+  const monthlyStats = useMemo(
+    () => computeMonthlyStats(appState.dailyLogs),
+    [appState.dailyLogs]
   );
 
   const simulation = useMemo(
@@ -300,6 +374,8 @@ export default function App() {
   const handleLockTreat = () => {
     if (!simulation.hasTreat || !simulation.canAffordAtAll) return;
 
+    const todayISO = getTodayISO();
+    const checkedInToday = appState.budget.lastCheckedInDateISO === todayISO;
     const treatName = appState.treatDraft.name.trim() || 'มื้อพิเศษ';
     const treatCost = Number(appState.treatDraft.cost);
     const chosenMode = lockMode === 'spread' ? 'spread' : 'countdown';
@@ -316,6 +392,7 @@ export default function App() {
       mode: chosenMode,
       savePerDay: chosenMode === 'countdown' ? simulation.countdown.savePerDay : 0,
       targetDateLabel: simulation.countdown.targetDateLabel,
+      targetDateISO: addDaysISO(todayISO, savingDays + (checkedInToday ? 1 : 0)),
       replaceDayMeal: simulation.effectiveReplace
     };
 
@@ -343,28 +420,39 @@ export default function App() {
       setLockNotice(
         `ล็อกเป้าภารกิจ "${treatName}" (${formatBaht(treatCost)} ฿) แล้ว — เหลือ ${formatBaht(firstSeg.dailyBudget)} ฿/วัน เป็นเวลา ${firstSeg.days} วัน${afterText}`
       );
+      showToast(`ตั้งเป้าภารกิจ "${treatName}" เรียบร้อย!`);
     } else {
       setLockNotice(
         `ล็อก "${treatName}" (${formatBaht(treatCost)} ฿) แบบถัวเฉลี่ยทั้งเดือนแล้ว — เหลือเฉลี่ย ${formatBaht(nextPlan.normalDailyBudget)} ฿/วัน`
       );
+      showToast(`ล็อก "${treatName}" แบบถัวทั้งเดือนแล้ว!`);
     }
   };
 
   const handleToggleTreatMode = (id) => {
+    const todayISO = getTodayISO();
     setLockNotice(null);
     setAppState((prev) => ({
       ...prev,
       plannedTreats: prev.plannedTreats.map((item) => {
         if (item.id !== id) return item;
         const nextMode = item.mode === 'spread' ? 'countdown' : 'spread';
+        const nextRemainingDays =
+          nextMode === 'countdown'
+            ? Math.max(1, Math.min(prev.budget.daysLeft, item.remainingSavingDays || item.daysUntil))
+            : item.remainingSavingDays;
         return {
           ...item,
           mode: nextMode,
           savedSoFar: 0,
-          remainingSavingDays:
+          remainingSavingDays: nextRemainingDays,
+          targetDateISO:
             nextMode === 'countdown'
-              ? Math.max(1, Math.min(prev.budget.daysLeft, item.remainingSavingDays || item.daysUntil))
-              : item.remainingSavingDays
+              ? addDaysISO(
+                  todayISO,
+                  nextRemainingDays + (prev.budget.lastCheckedInDateISO === todayISO ? 1 : 0)
+                )
+              : item.targetDateISO
         };
       })
     }));
@@ -397,6 +485,7 @@ export default function App() {
 
   const handleEatTreat = (id) => {
     const timeLabel = formatNowLabel();
+    const todayISO = getTodayISO();
     const eatenTarget = appState.plannedTreats.find((item) => item.id === id);
     if (eatenTarget) {
       triggerReaction(
@@ -431,12 +520,27 @@ export default function App() {
         : prev.budget.daysLeft;
       const actualDaysDeducted = prev.budget.daysLeft - nextDaysLeft;
 
+      let nextEndDateISO = prev.budget.targetEndDateISO;
+      let nextLastCheckedIn = prev.budget.lastCheckedInDateISO;
+      let shiftedEndDateBy = 0;
+
+      if (actualDaysDeducted > 0) {
+        if (prev.budget.lastCheckedInDateISO !== todayISO) {
+          nextLastCheckedIn = todayISO;
+        } else if (isValidISODate(nextEndDateISO)) {
+          nextEndDateISO = addDaysISO(nextEndDateISO, -actualDaysDeducted);
+          shiftedEndDateBy = -actualDaysDeducted;
+        }
+      }
+
       return {
         ...prev,
         budget: {
           ...prev.budget,
           remainingBudget: nextRemaining,
-          daysLeft: nextDaysLeft
+          daysLeft: nextDaysLeft,
+          targetEndDateISO: nextEndDateISO,
+          lastCheckedInDateISO: nextLastCheckedIn
         },
         plannedTreats: prev.plannedTreats.filter((item) => item.id !== id),
         dailyLogs: [
@@ -445,9 +549,13 @@ export default function App() {
             amount: target.cost,
             actualAmountDeducted,
             actualDaysDeducted,
+            shiftedEndDateBy,
+            prevLastCheckedInDateISO: prev.budget.lastCheckedInDateISO || null,
+            loggedDateISO: todayISO,
             note: `${target.emoji} ${target.name} (มื้อพิเศษ)`,
             deductDay: wantsDeductDay,
             isTreat: true,
+            isTopUp: false,
             expectedDaily: Math.round(prevPlan.normalDailyBudget),
             savedForTreat: 0,
             treatProgressDeltas: [],
@@ -459,16 +567,63 @@ export default function App() {
     });
   };
 
+  const handleTopUp = ({ amount, note }) => {
+    const timeLabel = formatNowLabel();
+    const todayISO = getTodayISO();
+    const safeAmount = Math.max(0, Number.isFinite(amount) ? amount : 0);
+    if (safeAmount <= 0) return;
+
+    triggerReaction(
+      {
+        mood: 'celebrate',
+        speech: `เย้! มีเงินเติมเข้ามา +${formatBaht(safeAmount)} ฿ น้องส้มยิ้มแก้มปริแล้ว! ✨`,
+        sourceLabel: 'เติมงบเข้าแล้ว!',
+        thoughtEmoji: '💰',
+        thoughtText: `+${formatBaht(safeAmount)}฿`
+      },
+      3200
+    );
+
+    setAppState((prev) => ({
+      ...prev,
+      budget: {
+        ...prev.budget,
+        remainingBudget: prev.budget.remainingBudget + safeAmount
+      },
+      dailyLogs: [
+        {
+          id: createId('log'),
+          amount: safeAmount,
+          actualAmountDeducted: 0,
+          actualDaysDeducted: 0,
+          shiftedEndDateBy: 0,
+          prevLastCheckedInDateISO: prev.budget.lastCheckedInDateISO || null,
+          loggedDateISO: todayISO,
+          note,
+          deductDay: false,
+          isTreat: false,
+          isTopUp: true,
+          expectedDaily: 0,
+          savedForTreat: 0,
+          treatProgressDeltas: [],
+          timeLabel
+        },
+        ...prev.dailyLogs
+      ]
+    }));
+  };
+
   const handleLogExpense = ({ amount, note, deductDay, expectedDaily }) => {
     const timeLabel = formatNowLabel();
+    const todayISO = getTodayISO();
+
     if (deductDay && amount <= expectedDaily) {
       triggerReaction(
         {
           mood: 'celebrate',
-          speech:
-            activePlan.hasActiveMission
-              ? `เย้! เข้าเป้าภารกิจวันนี้แล้ว น้องส้มภูมิใจในตัวนายสุดๆ! 🎯`
-              : `เก่งมากเหมียว! คุมงบอยู่หมัดแบบนี้ มีเงินกินของอร่อยแน่นอน!`,
+          speech: activePlan.hasActiveMission
+            ? 'เย้! เข้าเป้าภารกิจวันนี้แล้ว น้องส้มภูมิใจในตัวนายสุดๆ! 🎯'
+            : 'เก่งมากเหมียว! คุมงบอยู่หมัดแบบนี้ มีเงินกินของอร่อยแน่นอน!',
           sourceLabel: 'เช็กอินสำเร็จ!',
           thoughtEmoji: '✨',
           thoughtText: 'เก่งมาก!'
@@ -494,6 +649,19 @@ export default function App() {
         : prev.budget.daysLeft;
       const actualDaysDeducted = prev.budget.daysLeft - nextDaysLeft;
 
+      let nextEndDateISO = prev.budget.targetEndDateISO;
+      let nextLastCheckedIn = prev.budget.lastCheckedInDateISO;
+      let shiftedEndDateBy = 0;
+
+      if (actualDaysDeducted > 0) {
+        if (prev.budget.lastCheckedInDateISO !== todayISO) {
+          nextLastCheckedIn = todayISO;
+        } else if (isValidISODate(nextEndDateISO)) {
+          nextEndDateISO = addDaysISO(nextEndDateISO, -actualDaysDeducted);
+          shiftedEndDateBy = -actualDaysDeducted;
+        }
+      }
+
       let nextTreats = prev.plannedTreats;
       let treatProgressDeltas = [];
       let savedForTreat = 0;
@@ -514,7 +682,9 @@ export default function App() {
         budget: {
           ...prev.budget,
           remainingBudget: nextRemaining,
-          daysLeft: nextDaysLeft
+          daysLeft: nextDaysLeft,
+          targetEndDateISO: nextEndDateISO,
+          lastCheckedInDateISO: nextLastCheckedIn
         },
         plannedTreats: nextTreats,
         dailyLogs: [
@@ -523,9 +693,13 @@ export default function App() {
             amount: safeAmount,
             actualAmountDeducted,
             actualDaysDeducted,
+            shiftedEndDateBy,
+            prevLastCheckedInDateISO: prev.budget.lastCheckedInDateISO || null,
+            loggedDateISO: todayISO,
             note,
             deductDay,
             isTreat: false,
+            isTopUp: false,
             expectedDaily,
             savedForTreat,
             treatProgressDeltas,
@@ -541,6 +715,17 @@ export default function App() {
     setAppState((prev) => {
       const target = prev.dailyLogs.find((item) => item.id === id);
       if (!target) return prev;
+
+      if (target.isTopUp) {
+        return {
+          ...prev,
+          budget: {
+            ...prev.budget,
+            remainingBudget: Math.max(0, prev.budget.remainingBudget - target.amount)
+          },
+          dailyLogs: prev.dailyLogs.filter((item) => item.id !== id)
+        };
+      }
 
       const restoreAmount = Number.isFinite(target.actualAmountDeducted)
         ? target.actualAmountDeducted
@@ -574,12 +759,29 @@ export default function App() {
             })
           : prev.plannedTreats;
 
+      let nextEndDateISO = prev.budget.targetEndDateISO;
+      if (target.shiftedEndDateBy && isValidISODate(nextEndDateISO)) {
+        nextEndDateISO = addDaysISO(nextEndDateISO, -target.shiftedEndDateBy);
+      }
+
+      let nextLastCheckedIn = prev.budget.lastCheckedInDateISO;
+      if (
+        restoreDays > 0 &&
+        !target.shiftedEndDateBy &&
+        target.loggedDateISO &&
+        prev.budget.lastCheckedInDateISO === target.loggedDateISO
+      ) {
+        nextLastCheckedIn = target.prevLastCheckedInDateISO || null;
+      }
+
       return {
         ...prev,
         budget: {
           ...prev.budget,
           remainingBudget: prev.budget.remainingBudget + restoreAmount,
-          daysLeft: Math.min(365, Math.max(1, prev.budget.daysLeft + restoreDays))
+          daysLeft: Math.min(365, Math.max(1, prev.budget.daysLeft + restoreDays)),
+          targetEndDateISO: nextEndDateISO,
+          lastCheckedInDateISO: nextLastCheckedIn
         },
         plannedTreats: nextTreats,
         dailyLogs: prev.dailyLogs.filter((item) => item.id !== id)
@@ -587,14 +789,16 @@ export default function App() {
     });
   };
 
-  const handleResetDemo = () => {
+  const handleConfirmReset = () => {
     const fresh = resetAppState();
     setAppState(fresh);
     setLockMode('countdown');
     setLockNotice(null);
     setPreferActualMascot(false);
     setCatReaction(null);
+    setResetModalOpen(false);
     setResetToken((prev) => prev + 1);
+    showToast('รีเซ็ตข้อมูลเริ่มรอบใหม่เรียบร้อยแล้ว');
   };
 
   return (
@@ -603,7 +807,7 @@ export default function App() {
         <div className="topbar-inner">
           <div className="brand">
             <div className="brand-icon" aria-hidden="true">
-              🐱
+              <img src="/favicon.svg" alt="" className="brand-icon-img" />
             </div>
             <div>
               <h1 className="brand-title">กินได้มั้ย?</h1>
@@ -675,7 +879,12 @@ export default function App() {
               </button>
             )}
 
-            <button type="button" className="icon-btn" onClick={handleResetDemo} title="รีเซ็ตค่าเริ่มต้น">
+            <button
+              type="button"
+              className="icon-btn"
+              onClick={() => setResetModalOpen(true)}
+              title="เริ่มรอบใหม่ / รีเซ็ตข้อมูล"
+            >
               <RotateCcw size={14} />
               <span className="btn-label-desktop">รีเซ็ต</span>
             </button>
@@ -697,6 +906,10 @@ export default function App() {
             />
           </div>
 
+          <div className="panel-slot slot-stats">
+            <MonthlyStatsCard stats={monthlyStats} />
+          </div>
+
           <div className="panel-slot slot-settings">
             <BudgetSetupCard
               budget={appState.budget}
@@ -709,9 +922,11 @@ export default function App() {
           <div className="panel-slot slot-checkin">
             <DailyCheckInPanel
               activePlan={activePlan}
+              stats={monthlyStats}
               dailyLogs={appState.dailyLogs}
               resetToken={resetToken}
               onLogExpense={handleLogExpense}
+              onTopUp={handleTopUp}
               onUndoLog={handleUndoLog}
             />
           </div>
@@ -770,6 +985,22 @@ export default function App() {
         </div>
       </main>
 
+      <footer className="app-footer">
+        <div className="app-footer-inner">
+          <span>กินได้มั้ย? (KinDaiMai) • วางแผนงบค่ากินกับน้องส้ม</span>
+          <div className="footer-links">
+            <button type="button" className="footer-action" onClick={handleShareApp}>
+              <Share2 size={13} />
+              แชร์เว็บนี้
+            </button>
+            <span aria-hidden="true">•</span>
+            <a href="/privacy.html" className="footer-link">
+              นโยบายความเป็นส่วนตัว
+            </a>
+          </div>
+        </div>
+      </footer>
+
       {/* Mobile Floating Bottom Navigation */}
       <nav className="mobile-bottom-nav" aria-label="เมนูหลักมือถือ">
         <button
@@ -804,7 +1035,20 @@ export default function App() {
         </button>
       </nav>
 
+      {toastMsg && (
+        <div className="toast-pill" role="status" aria-live="polite">
+          {toastMsg}
+        </div>
+      )}
+
       <AuthModal open={authModalOpen} onClose={() => setAuthModalOpen(false)} />
+
+      <ConfirmResetModal
+        open={resetModalOpen}
+        isLoggedIn={Boolean(authUser)}
+        onCancel={() => setResetModalOpen(false)}
+        onConfirm={handleConfirmReset}
+      />
     </div>
   );
 }

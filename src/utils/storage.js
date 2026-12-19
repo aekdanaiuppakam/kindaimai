@@ -1,8 +1,9 @@
 /**
- * Storage adapter for Demo mode (localStorage).
- * Designed as an isolated module so adding Auth + Cloud DB later only requires
- * swapping or syncing this adapter.
+ * Storage adapter for Demo & Offline Cache (localStorage).
+ * Shared sanitization ensures both localStorage and Supabase Cloud Sync stay safe.
  */
+
+import { addDaysISO, getTodayISO, isValidISODate } from './calculator';
 
 const STORAGE_KEY = 'kindaimai_demo_state_v1';
 
@@ -14,12 +15,14 @@ export const NO_TREAT_DRAFT = {
   replaceDayMeal: false
 };
 
-export function createDefaultState() {
+export function createDefaultState(todayISO = getTodayISO()) {
   return {
     budget: {
       remainingBudget: 3000,
       daysLeft: 30,
-      survivalFloor: 60
+      survivalFloor: 60,
+      targetEndDateISO: addDaysISO(todayISO, 30),
+      lastCheckedInDateISO: null
     },
     treatDraft: { ...NO_TREAT_DRAFT },
     plannedTreats: [],
@@ -70,6 +73,7 @@ function sanitizePlannedTreats(list) {
         item.savedSoFar >= 0
           ? Math.min(cost, item.savedSoFar)
           : 0;
+      const targetDateISO = isValidISODate(item.targetDateISO) ? item.targetDateISO : null;
       return {
         id: item.id,
         emoji: typeof item.emoji === 'string' ? item.emoji : '🍽️',
@@ -81,6 +85,7 @@ function sanitizePlannedTreats(list) {
         mode,
         savePerDay: toFiniteNonNegative(item.savePerDay, 0),
         targetDateLabel: typeof item.targetDateLabel === 'string' ? item.targetDateLabel : '-',
+        targetDateISO,
         replaceDayMeal: Boolean(item.replaceDayMeal)
       };
     })
@@ -94,6 +99,7 @@ function sanitizeDailyLogs(list) {
     .map((item) => {
       const amount = toFiniteNonNegative(item.amount, 0);
       const deductDay = Boolean(item.deductDay);
+      const isTopUp = Boolean(item.isTopUp);
       const treatProgressDeltas = Array.isArray(item.treatProgressDeltas)
         ? item.treatProgressDeltas
             .filter((d) => d && typeof d === 'object' && typeof d.id === 'string')
@@ -116,18 +122,29 @@ function sanitizeDailyLogs(list) {
           Number.isFinite(item.actualAmountDeducted) &&
           item.actualAmountDeducted >= 0
             ? item.actualAmountDeducted
-            : amount,
+            : isTopUp
+              ? 0
+              : amount,
         actualDaysDeducted:
           typeof item.actualDaysDeducted === 'number' &&
           Number.isFinite(item.actualDaysDeducted) &&
           item.actualDaysDeducted >= 0
             ? Math.floor(item.actualDaysDeducted)
-            : deductDay
+            : deductDay && !isTopUp
               ? 1
               : 0,
+        shiftedEndDateBy:
+          typeof item.shiftedEndDateBy === 'number' && Number.isFinite(item.shiftedEndDateBy)
+            ? Math.trunc(item.shiftedEndDateBy)
+            : 0,
+        prevLastCheckedInDateISO: isValidISODate(item.prevLastCheckedInDateISO)
+          ? item.prevLastCheckedInDateISO
+          : null,
+        loggedDateISO: isValidISODate(item.loggedDateISO) ? item.loggedDateISO : null,
         note: typeof item.note === 'string' && item.note.trim() ? item.note.trim() : 'ค่ากินประจำวัน',
-        deductDay,
+        deductDay: isTopUp ? false : deductDay,
         isTreat: Boolean(item.isTreat),
+        isTopUp,
         expectedDaily: toFiniteNonNegative(item.expectedDaily, 0),
         savedForTreat: toFiniteNonNegative(item.savedForTreat, 0),
         treatProgressDeltas,
@@ -139,17 +156,27 @@ function sanitizeDailyLogs(list) {
 export function sanitizeAppState(parsed) {
   const defaults = createDefaultState();
   if (!parsed || typeof parsed !== 'object') return defaults;
+  const daysLeft = toSafeDays(parsed?.budget?.daysLeft, defaults.budget.daysLeft);
+  const lastCheckedInDateISO = isValidISODate(parsed?.budget?.lastCheckedInDateISO)
+    ? parsed.budget.lastCheckedInDateISO
+    : null;
+  const targetEndDateISO = isValidISODate(parsed?.budget?.targetEndDateISO)
+    ? parsed.budget.targetEndDateISO
+    : null;
+
   return {
     budget: {
       remainingBudget: toFiniteNonNegative(
         parsed?.budget?.remainingBudget,
         defaults.budget.remainingBudget
       ),
-      daysLeft: toSafeDays(parsed?.budget?.daysLeft, defaults.budget.daysLeft),
+      daysLeft,
       survivalFloor: toFiniteNonNegative(
         parsed?.budget?.survivalFloor,
         defaults.budget.survivalFloor
-      )
+      ),
+      targetEndDateISO,
+      lastCheckedInDateISO
     },
     treatDraft: sanitizeTreatDraft(parsed?.treatDraft),
     plannedTreats: sanitizePlannedTreats(parsed?.plannedTreats),
@@ -172,7 +199,7 @@ export function saveAppState(state) {
   try {
     window.localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
   } catch {
-    // Ignore storage quota errors in demo mode
+    // Ignore storage quota errors
   }
 }
 

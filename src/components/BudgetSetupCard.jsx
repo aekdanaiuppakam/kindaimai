@@ -1,6 +1,13 @@
 import React, { useEffect, useState } from 'react';
-import { SlidersHorizontal, Calendar, ShieldCheck, Bookmark } from 'lucide-react';
-import { formatBaht, getTodayISO } from '../utils/calculator';
+import { SlidersHorizontal, Calendar, ShieldCheck, Bookmark, CalendarCheck2 } from 'lucide-react';
+import {
+  addDaysISO,
+  diffCalendarDays,
+  formatBaht,
+  formatThaiDateISO,
+  getTodayISO,
+  isValidISODate
+} from '../utils/calculator';
 
 export default function BudgetSetupCard({
   budget,
@@ -8,18 +15,22 @@ export default function BudgetSetupCard({
   resetToken,
   onChangeBudget
 }) {
-  const [paydayDate, setPaydayDate] = useState('');
+  const todayISO = getTodayISO();
+  const checkedInToday = budget.lastCheckedInDateISO === todayISO;
+
+  const [paydayDate, setPaydayDate] = useState(
+    isValidISODate(budget.targetEndDateISO) ? budget.targetEndDateISO : ''
+  );
   const [remainingText, setRemainingText] = useState(String(budget.remainingBudget));
   const [daysText, setDaysText] = useState(String(budget.daysLeft));
   const [floorText, setFloorText] = useState(String(budget.survivalFloor));
   const [focusedField, setFocusedField] = useState(null);
 
   const { totalCost, isOverReserved, fullReserveAvailable } = activePlan;
-  const todayISO = getTodayISO();
 
   useEffect(() => {
-    setPaydayDate('');
-  }, [resetToken]);
+    setPaydayDate(isValidISODate(budget.targetEndDateISO) ? budget.targetEndDateISO : '');
+  }, [budget.targetEndDateISO, resetToken]);
 
   useEffect(() => {
     if (focusedField !== 'remainingBudget') {
@@ -53,12 +64,17 @@ export default function BudgetSetupCard({
 
   const handleDaysChange = (raw) => {
     setDaysText(raw);
-    setPaydayDate('');
     if (raw === '') return;
     const parsed = Number(raw);
     if (Number.isFinite(parsed) && parsed >= 1) {
       const clamped = Math.min(365, Math.floor(parsed));
-      onChangeBudget({ ...budget, daysLeft: clamped });
+      const nextEnd = addDaysISO(todayISO, clamped + (checkedInToday ? 1 : 0));
+      setPaydayDate(nextEnd);
+      onChangeBudget({
+        ...budget,
+        daysLeft: clamped,
+        targetEndDateISO: nextEnd
+      });
     }
   };
 
@@ -69,7 +85,13 @@ export default function BudgetSetupCard({
       Number.isFinite(parsed) && parsed >= 1 ? Math.min(365, Math.floor(parsed)) : budget.daysLeft;
     setDaysText(String(clamped));
     if (clamped !== budget.daysLeft) {
-      onChangeBudget({ ...budget, daysLeft: clamped });
+      const nextEnd = addDaysISO(todayISO, clamped + (checkedInToday ? 1 : 0));
+      setPaydayDate(nextEnd);
+      onChangeBudget({
+        ...budget,
+        daysLeft: clamped,
+        targetEndDateISO: nextEnd
+      });
     }
   };
 
@@ -87,15 +109,20 @@ export default function BudgetSetupCard({
 
   const handlePaydayDate = (dateStr) => {
     setPaydayDate(dateStr);
-    if (!dateStr) return;
-    const today = new Date();
-    today.setHours(0, 0, 0, 0);
-    const target = new Date(`${dateStr}T00:00:00`);
-    const diffMs = target.getTime() - today.getTime();
-    const diffDays = Math.min(365, Math.max(1, Math.ceil(diffMs / (1000 * 60 * 60 * 24))));
+    if (!isValidISODate(dateStr)) return;
+    const rawDiff = diffCalendarDays(todayISO, dateStr);
+    const diffDays = Math.min(365, Math.max(1, rawDiff - (checkedInToday ? 1 : 0)));
     setDaysText(String(diffDays));
-    onChangeBudget({ ...budget, daysLeft: diffDays });
+    onChangeBudget({
+      ...budget,
+      daysLeft: diffDays,
+      targetEndDateISO: dateStr
+    });
   };
+
+  const endDateLabel = isValidISODate(budget.targetEndDateISO)
+    ? formatThaiDateISO(budget.targetEndDateISO)
+    : null;
 
   return (
     <section className="card">
@@ -105,7 +132,16 @@ export default function BudgetSetupCard({
             <SlidersHorizontal size={17} color="#e86f3a" />
             ตั้งค่างบค่ากิน
           </h2>
-          <p className="card-subtitle">ปรับตัวเลขได้ตลอด ระบบเซฟไว้ในเครื่องให้อัตโนมัติ</p>
+          <p className="card-subtitle">
+            {endDateLabel ? (
+              <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
+                <CalendarCheck2 size={13} color="#2a8565" />
+                สิ้นรอบ {endDateLabel} • นับวันลดลงตามปฏิทินอัตโนมัติ
+              </span>
+            ) : (
+              'ปรับตัวเลขได้ตลอด ระบบเซฟให้อัตโนมัติ'
+            )}
+          </p>
         </div>
       </div>
 
@@ -203,12 +239,12 @@ export default function BudgetSetupCard({
         <div className="date-shortcut">
           <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
             <Calendar size={14} color="#e86f3a" />
-            หรือเลือกวันเงินเดือนออก:
+            วันเงินเดือนออก / สิ้นรอบ:
           </span>
           <input
             type="date"
             aria-label="เลือกวันเงินเดือนออก"
-            min={todayISO}
+            min={addDaysISO(todayISO, 1)}
             value={paydayDate}
             onChange={(e) => handlePaydayDate(e.target.value)}
           />

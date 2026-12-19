@@ -44,6 +44,39 @@ export function getTodayISO() {
   return `${y}-${m}-${d}`;
 }
 
+export function isValidISODate(iso) {
+  return typeof iso === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(iso);
+}
+
+export function addDaysISO(baseISO, daysToAdd) {
+  const safeBase = isValidISODate(baseISO) ? baseISO : getTodayISO();
+  const [y, m, d] = safeBase.split('-').map(Number);
+  const dt = new Date(y, m - 1, d + Math.round(Number(daysToAdd) || 0));
+  const yy = dt.getFullYear();
+  const mm = String(dt.getMonth() + 1).padStart(2, '0');
+  const dd = String(dt.getDate()).padStart(2, '0');
+  return `${yy}-${mm}-${dd}`;
+}
+
+export function diffCalendarDays(fromISO, toISO) {
+  if (!isValidISODate(fromISO) || !isValidISODate(toISO)) return 0;
+  const [y1, m1, d1] = fromISO.split('-').map(Number);
+  const [y2, m2, d2] = toISO.split('-').map(Number);
+  const utc1 = Date.UTC(y1, m1 - 1, d1);
+  const utc2 = Date.UTC(y2, m2 - 1, d2);
+  return Math.round((utc2 - utc1) / 86400000);
+}
+
+export function formatThaiDateISO(iso) {
+  if (!isValidISODate(iso)) return '';
+  const [y, m, d] = iso.split('-').map(Number);
+  const dt = new Date(y, m - 1, d);
+  return new Intl.DateTimeFormat('th-TH', {
+    day: 'numeric',
+    month: 'short'
+  }).format(dt);
+}
+
 export function getRealityStatus(dailyAmount, survivalFloor) {
   const safeFloor = Math.max(0, Number.isFinite(survivalFloor) ? survivalFloor : 0);
 
@@ -562,5 +595,116 @@ export function allocateDailyProgress({ plannedTreats, activePlan, spentAmount }
     nextTreats,
     deltas,
     totalSavedAdded
+  };
+}
+
+/**
+ * Synchronizes saved daysLeft & mission countdowns with the real calendar date
+ * so returning after skipping days automatically reflects the true days remaining.
+ */
+export function syncStateWithCalendar(state, todayISO = getTodayISO()) {
+  if (!state || !state.budget) {
+    return { state, rolledDays: 0, changed: false };
+  }
+
+  const budget = state.budget;
+  const checkedInToday = budget.lastCheckedInDateISO === todayISO;
+
+  // Backfill targetEndDateISO for older saved states without altering daysLeft
+  if (!isValidISODate(budget.targetEndDateISO)) {
+    const computedEnd = addDaysISO(todayISO, budget.daysLeft + (checkedInToday ? 1 : 0));
+    return {
+      state: {
+        ...state,
+        budget: {
+          ...budget,
+          targetEndDateISO: computedEnd
+        }
+      },
+      rolledDays: 0,
+      changed: true
+    };
+  }
+
+  const rawRemaining = diffCalendarDays(todayISO, budget.targetEndDateISO);
+  const nextDaysLeft = Math.min(365, Math.max(1, rawRemaining - (checkedInToday ? 1 : 0)));
+  const rolledDays = Math.max(0, budget.daysLeft - nextDaysLeft);
+
+  let treatsChanged = false;
+  const nextTreats = (state.plannedTreats || []).map((treat) => {
+    if (treat.mode === 'spread' || !isValidISODate(treat.targetDateISO)) return treat;
+    const rawTreatDays = diffCalendarDays(todayISO, treat.targetDateISO);
+    const nextTreatDays = Math.min(
+      nextDaysLeft,
+      Math.max(0, rawTreatDays - (checkedInToday ? 1 : 0))
+    );
+    if (nextTreatDays !== treat.remainingSavingDays) {
+      treatsChanged = true;
+      return {
+        ...treat,
+        remainingSavingDays: nextTreatDays
+      };
+    }
+    return treat;
+  });
+
+  if (nextDaysLeft === budget.daysLeft && !treatsChanged) {
+    return { state, rolledDays: 0, changed: false };
+  }
+
+  return {
+    state: {
+      ...state,
+      budget: {
+        ...budget,
+        daysLeft: nextDaysLeft
+      },
+      plannedTreats: nextTreats
+    },
+    rolledDays,
+    changed: true
+  };
+}
+
+/**
+ * Computes summary stats from the user's check-in history for the Monthly Stats card.
+ */
+export function computeMonthlyStats(dailyLogs = [], todayISO = getTodayISO()) {
+  const logs = Array.isArray(dailyLogs) ? dailyLogs : [];
+  let totalSpent = 0;
+  let totalTopUp = 0;
+  let netSaved = 0;
+  let treatsCompleted = 0;
+  let checkInDays = 0;
+  let checkedInToday = false;
+
+  for (const log of logs) {
+    const amount = Number.isFinite(log.amount) ? log.amount : 0;
+    if (log.isTopUp) {
+      totalTopUp += amount;
+      continue;
+    }
+    totalSpent += amount;
+    if (log.isTreat) {
+      treatsCompleted += 1;
+      continue;
+    }
+    if (log.deductDay) {
+      checkInDays += 1;
+      const expected = Number.isFinite(log.expectedDaily) ? log.expectedDaily : 0;
+      netSaved += expected - amount;
+      if (log.loggedDateISO === todayISO) {
+        checkedInToday = true;
+      }
+    }
+  }
+
+  return {
+    totalSpent,
+    totalTopUp,
+    netSaved,
+    treatsCompleted,
+    checkInDays,
+    checkedInToday
   };
 }

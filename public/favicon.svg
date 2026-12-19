@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
+  <defs>
+    <linearGradient id="bg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#FFF5EC" />
+      <stop offset="100%" stop-color="#FFDDC4" />
+    </linearGradient>
+    <linearGradient id="fur" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#FDBA74" />
+      <stop offset="100%" stop-color="#F97316" />
+    </linearGradient>
+  </defs>
+  <rect width="128" height="128" rx="30" fill="url(#bg)" />
+  <path d="M30 62 L24 28 L52 44 Z" fill="#FB923C" stroke="#C2410C" stroke-width="3.5" stroke-linejoin="round" />
+  <path d="M33 56 L29 36 L46 46 Z" fill="#FDA4AF" />
+  <path d="M98 62 L104 28 L76 44 Z" fill="#FB923C" stroke="#C2410C" stroke-width="3.5" stroke-linejoin="round" />
+  <path d="M95 56 L99 36 L82 46 Z" fill="#FDA4AF" />
+  <ellipse cx="64" cy="70" rx="40" ry="34" fill="url(#fur)" stroke="#C2410C" stroke-width="3.5" />
+  <path d="M58 38 L58 47 M64 37 L64 49 M70 38 L70 47" stroke="#C2410C" stroke-width="3.4" stroke-linecap="round" opacity="0.75" />
+  <ellipse cx="64" cy="82" rx="20" ry="13.5" fill="#FFF7ED" />
+  <ellipse cx="40" cy="79" rx="6.5" ry="4" fill="#FDA4AF" opacity="0.82" />
+  <ellipse cx="88" cy="79" rx="6.5" ry="4" fill="#FDA4AF" opacity="0.82" />
+  <circle cx="48" cy="68" r="6.2" fill="#241E1A" />
+  <circle cx="80" cy="68" r="6.2" fill="#241E1A" />
+  <circle cx="46" cy="65.8" r="2.3" fill="#FFFFFF" />
+  <circle cx="78" cy="65.8" r="2.3" fill="#FFFFFF" />
+  <path d="M60 76 L68 76 L64 80.5 Z" fill="#FB7185" />
+  <path d="M54 83 Q59 89 64 83 Q69 89 74 83" stroke="#7C2D12" stroke-width="2.8" stroke-linecap="round" fill="none" />
+</svg>

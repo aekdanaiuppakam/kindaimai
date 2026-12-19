@@ -1,27 +1,36 @@
 import React, { useEffect, useState } from 'react';
-import { Receipt, Undo2, Send } from 'lucide-react';
+import { Receipt, Undo2, Send, Plus, CheckCircle2 } from 'lucide-react';
 import { formatBaht } from '../utils/calculator';
 
 export default function DailyCheckInPanel({
   activePlan,
+  stats,
   dailyLogs,
   resetToken,
   onLogExpense,
+  onTopUp,
   onUndoLog
 }) {
+  const [entryMode, setEntryMode] = useState('spend'); // 'spend' | 'topup'
   const [amount, setAmount] = useState('');
   const [note, setNote] = useState('');
-  const [deductDay, setDeductDay] = useState(true);
+  const [deductDay, setDeductDay] = useState(!stats.checkedInToday);
   const [lastFeedback, setLastFeedback] = useState(null);
   const [showAllLogs, setShowAllLogs] = useState(false);
 
   useEffect(() => {
+    setEntryMode('spend');
     setAmount('');
     setNote('');
     setDeductDay(true);
     setLastFeedback(null);
     setShowAllLogs(false);
   }, [resetToken]);
+
+  useEffect(() => {
+    // Automatically uncheck "จบวันนี้แล้ว" if the user already checked in today
+    setDeductDay(!stats.checkedInToday);
+  }, [stats.checkedInToday]);
 
   useEffect(() => {
     if (dailyLogs.length === 0) {
@@ -31,11 +40,28 @@ export default function DailyCheckInPanel({
 
   const roundedDaily = Math.max(0, Math.round(activePlan.todayBudget));
   const numericInput = Number(amount);
-  const isValidAmount = amount !== '' && Number.isFinite(numericInput) && numericInput >= 0;
+  const isValidAmount =
+    amount !== '' &&
+    Number.isFinite(numericInput) &&
+    (entryMode === 'topup' ? numericInput > 0 : numericInput >= 0);
 
   const handleSubmit = (e) => {
     e.preventDefault();
     if (!isValidAmount) return;
+
+    if (entryMode === 'topup') {
+      onTopUp({
+        amount: numericInput,
+        note: note.trim() || 'เติมงบค่ากินเพิ่ม'
+      });
+      setLastFeedback({
+        type: 'positive',
+        text: `เติมงบเข้าเรียบร้อย +${formatBaht(numericInput)} ฿ ระบบคำนวณงบต่อวันใหม่ให้แล้ว! ✨`
+      });
+      setAmount('');
+      setNote('');
+      return;
+    }
 
     const diff = roundedDaily - numericInput;
     const wasMission = activePlan.hasActiveMission;
@@ -43,7 +69,9 @@ export default function DailyCheckInPanel({
 
     onLogExpense({
       amount: numericInput,
-      note: note.trim() || (deductDay ? (wasMission ? 'ค่ากินช่วงภารกิจ' : 'ค่ากินประจำวัน') : 'รายจ่ายเพิ่มเติม'),
+      note:
+        note.trim() ||
+        (deductDay ? (wasMission ? 'ค่ากินช่วงภารกิจ' : 'ค่ากินประจำวัน') : 'รายจ่ายเพิ่มเติม'),
       deductDay,
       expectedDaily: roundedDaily
     });
@@ -81,7 +109,7 @@ export default function DailyCheckInPanel({
     } else {
       setLastFeedback({
         type: 'warning',
-        text: `หักรายจ่าย ${formatBaht(numericInput)} ฿ ออกจากงบคงเหลือแล้ว (จำนวนวันภารกิจและวันที่เหลือเท่าเดิม)`
+        text: `หักรายจ่าย ${formatBaht(numericInput)} ฿ ออกจากงบคงเหลือแล้ว (จำนวนวันที่เหลือเท่าเดิม)`
       });
     }
 
@@ -98,26 +126,69 @@ export default function DailyCheckInPanel({
 
   return (
     <section className="card">
-      <div className="card-header">
+      <div className="card-header" style={{ marginBottom: 14 }}>
         <div>
           <h2 className="card-title">
             <Receipt size={17} color="#e86f3a" />
-            เช็กอินค่ากินวันนี้
+            เช็กอิน &amp; เติมงบ
+            {stats.checkedInToday && (
+              <span className="checked-today-pill">
+                <CheckCircle2 size={11} />
+                เช็กอินวันนี้แล้ว
+              </span>
+            )}
           </h2>
           <p className="card-subtitle">
-            {activePlan.hasActiveMission
-              ? 'จบวันแล้วระบบจะหักเงินเข้าภารกิจพิเศษ & ลดจำนวนวันให้เอง'
-              : 'ใช้เหลืองบ → ทบไปเพิ่มวันพรุ่งนี้ให้อัตโนมัติ'}
+            {entryMode === 'topup'
+              ? 'ได้ค่าขนมเพิ่มหรือเพื่อนโอนคืน กดเติมเข้ายอดคงเหลือได้เลย'
+              : activePlan.hasActiveMission
+                ? 'จบวันแล้วระบบจะหักเงินเข้าภารกิจพิเศษ & ลดจำนวนวันให้เอง'
+                : 'ใช้เหลืองบ → ทบไปเพิ่มวันพรุ่งนี้ให้อัตโนมัติ'}
           </p>
         </div>
       </div>
 
+      {/* Mode Switch: Spend vs Top-Up */}
+      <div className="segmented-control" role="tablist" aria-label="เลือกประเภทการบันทึก">
+        <button
+          type="button"
+          role="tab"
+          aria-selected={entryMode === 'spend'}
+          className={`segment-btn ${entryMode === 'spend' ? 'active' : ''}`}
+          onClick={() => {
+            setEntryMode('spend');
+            setAmount('');
+            setNote('');
+          }}
+        >
+          จ่ายวันนี้
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={entryMode === 'topup'}
+          className={`segment-btn ${entryMode === 'topup' ? 'active segment-topup' : ''}`}
+          onClick={() => {
+            setEntryMode('topup');
+            setAmount('');
+            setNote('');
+          }}
+        >
+          <Plus size={14} />
+          เติมงบเข้า
+        </button>
+      </div>
+
       <form onSubmit={handleSubmit}>
         <label className="field-label" htmlFor="daily-spent">
-          <span>วันนี้ใช้ค่ากินไปกี่บาท?</span>
-          <span className="field-helper num">
-            {activePlan.hasActiveMission ? 'เป้าภารกิจวันนี้' : 'งบวันนี้'} ~{formatBaht(roundedDaily)} ฿
+          <span>
+            {entryMode === 'topup' ? 'เติมเงินเข้ากี่บาท?' : 'วันนี้ใช้ค่ากินไปกี่บาท?'}
           </span>
+          {entryMode === 'spend' && (
+            <span className="field-helper num">
+              {activePlan.hasActiveMission ? 'เป้าภารกิจวันนี้' : 'งบวันนี้'} ~{formatBaht(roundedDaily)} ฿
+            </span>
+          )}
         </label>
         <div className="input-wrap">
           <input
@@ -127,7 +198,7 @@ export default function DailyCheckInPanel({
             min="0"
             step="any"
             className="text-input has-suffix num"
-            placeholder={`เช่น ${roundedDaily}`}
+            placeholder={entryMode === 'topup' ? 'เช่น 200' : `เช่น ${roundedDaily}`}
             value={amount}
             onChange={(e) => setAmount(e.target.value)}
           />
@@ -135,23 +206,40 @@ export default function DailyCheckInPanel({
         </div>
 
         <div className="quick-chips">
-          <button
-            type="button"
-            className="quick-chip num"
-            onClick={() => setAmount(String(roundedDaily))}
-          >
-            {activePlan.hasActiveMission ? `พอดีเป้า (${formatBaht(roundedDaily)}฿)` : `พอดีงบ (${formatBaht(roundedDaily)}฿)`}
-          </button>
-          {[50, 70, 100, 150].map((val) => (
-            <button
-              key={val}
-              type="button"
-              className="quick-chip num"
-              onClick={() => setAmount(String(val))}
-            >
-              {val}฿
-            </button>
-          ))}
+          {entryMode === 'topup' ? (
+            [100, 200, 500, 1000].map((val) => (
+              <button
+                key={val}
+                type="button"
+                className="quick-chip quick-chip-topup num"
+                onClick={() => setAmount(String(val))}
+              >
+                +{formatBaht(val)}฿
+              </button>
+            ))
+          ) : (
+            <>
+              <button
+                type="button"
+                className="quick-chip num"
+                onClick={() => setAmount(String(roundedDaily))}
+              >
+                {activePlan.hasActiveMission
+                  ? `พอดีเป้า (${formatBaht(roundedDaily)}฿)`
+                  : `พอดีงบ (${formatBaht(roundedDaily)}฿)`}
+              </button>
+              {[50, 70, 100, 150].map((val) => (
+                <button
+                  key={val}
+                  type="button"
+                  className="quick-chip num"
+                  onClick={() => setAmount(String(val))}
+                >
+                  {val}฿
+                </button>
+              ))}
+            </>
+          )}
         </div>
 
         <div style={{ marginBottom: 10 }}>
@@ -159,33 +247,48 @@ export default function DailyCheckInPanel({
             type="text"
             className="text-input"
             style={{ fontSize: '0.86rem', fontWeight: 500, padding: '8px 12px' }}
-            placeholder="โน้ตสั้นๆ (ไม่บังคับ) เช่น กะเพรา + กาแฟ"
+            placeholder={
+              entryMode === 'topup'
+                ? 'โน้ตสั้นๆ (ไม่บังคับ) เช่น เพื่อนโอนคืน, ค่าขนม'
+                : 'โน้ตสั้นๆ (ไม่บังคับ) เช่น กะเพรา + กาแฟ'
+            }
             value={note}
             onChange={(e) => setNote(e.target.value)}
           />
         </div>
 
-        <label className="checkbox-row">
-          <input
-            type="checkbox"
-            checked={deductDay}
-            onChange={(e) => setDeductDay(e.target.checked)}
-          />
-          <span>
-            {activePlan.hasActiveMission
-              ? 'จบวันนี้แล้ว (ลดจำนวนวันเหลือและวันภารกิจลง 1 วัน)'
-              : 'จบวันนี้แล้ว (ลดจำนวนวันเหลือลง 1 วัน)'}
-          </span>
-        </label>
+        {entryMode === 'spend' && (
+          <label className="checkbox-row">
+            <input
+              type="checkbox"
+              checked={deductDay}
+              onChange={(e) => setDeductDay(e.target.checked)}
+            />
+            <span>
+              {activePlan.hasActiveMission
+                ? 'จบวันนี้แล้ว (ลดจำนวนวันเหลือและวันภารกิจลง 1 วัน)'
+                : 'จบวันนี้แล้ว (ลดจำนวนวันเหลือลง 1 วัน)'}
+            </span>
+          </label>
+        )}
 
         <button
           type="submit"
-          className="primary-btn"
+          className={`primary-btn ${entryMode === 'topup' ? 'btn-topup-submit' : ''}`}
           style={{ width: '100%' }}
           disabled={!isValidAmount}
         >
-          <Send size={16} />
-          บันทึกยอดวันนี้
+          {entryMode === 'topup' ? (
+            <>
+              <Plus size={16} />
+              เติมงบเข้ายอดคงเหลือ
+            </>
+          ) : (
+            <>
+              <Send size={15} />
+              บันทึกยอดวันนี้
+            </>
+          )}
         </button>
       </form>
 
@@ -202,19 +305,31 @@ export default function DailyCheckInPanel({
           <div className="list-stack">
             {visibleLogs.map((log) => {
               const saved =
-                log.deductDay && !log.isTreat ? log.expectedDaily - log.amount : null;
+                log.deductDay && !log.isTreat && !log.isTopUp
+                  ? log.expectedDaily - log.amount
+                  : null;
               return (
                 <div key={log.id} className="log-item">
                   <div style={{ minWidth: 0 }}>
-                    <div style={{ fontWeight: 600, color: '#1c1917' }}>
-                      {log.note} — <span className="num">{formatBaht(log.amount)} ฿</span>
+                    <div style={{ fontWeight: 600, color: '#241e1a' }}>
+                      {log.note} —{' '}
+                      <span className={`num ${log.isTopUp ? 'log-diff-pos' : ''}`}>
+                        {log.isTopUp ? '+' : ''}
+                        {formatBaht(log.amount)} ฿
+                      </span>
                     </div>
-                    <div style={{ fontSize: '0.74rem', color: '#78716c' }}>
+                    <div style={{ fontSize: '0.73rem', color: '#988e86' }}>
                       {log.timeLabel}
+                      {log.isTopUp && (
+                        <>
+                          {' • '}
+                          <span className="log-diff-pos">เติมงบเข้า</span>
+                        </>
+                      )}
                       {log.isTreat && (
                         <>
                           {' • '}
-                          <span style={{ color: '#0f766e', fontWeight: 600 }}>
+                          <span style={{ color: '#2a8565', fontWeight: 600 }}>
                             จากงบมื้อพิเศษที่กันไว้
                           </span>
                         </>
@@ -222,7 +337,7 @@ export default function DailyCheckInPanel({
                       {log.savedForTreat > 0 && (
                         <>
                           {' • '}
-                          <span style={{ color: '#ea580c', fontWeight: 600 }}>
+                          <span style={{ color: '#e86f3a', fontWeight: 600 }}>
                             เก็บเข้าภารกิจ +{formatBaht(log.savedForTreat)} ฿
                           </span>
                         </>

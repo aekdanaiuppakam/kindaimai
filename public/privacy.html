@@ -1,0 +1,152 @@
+<!doctype html>
+<html lang="th">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>นโยบายความเป็นส่วนตัว — กินได้มั้ย? (KinDaiMai)</title>
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Anuphan:wght@400;500;600;700&display=swap"
+      rel="stylesheet"
+    />
+    <style>
+      :root {
+        --bg: #faf8f4;
+        --surface: #ffffff;
+        --border: #ede7de;
+        --text: #241e1a;
+        --secondary: #685f58;
+        --primary: #e86f3a;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        padding: 32px 16px 64px;
+        background: var(--bg);
+        color: var(--text);
+        font-family: 'Anuphan', system-ui, -apple-system, sans-serif;
+        line-height: 1.7;
+      }
+      .wrap {
+        max-width: 720px;
+        margin: 0 auto;
+        background: var(--surface);
+        border: 1px solid var(--border);
+        border-radius: 24px;
+        padding: 32px 28px;
+        box-shadow: 0 4px 24px rgba(42, 33, 24, 0.04);
+      }
+      .top {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        margin-bottom: 20px;
+        flex-wrap: wrap;
+      }
+      .brand {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        font-weight: 700;
+        font-size: 1.05rem;
+      }
+      .brand img {
+        width: 34px;
+        height: 34px;
+        border-radius: 10px;
+      }
+      .back {
+        display: inline-block;
+        padding: 7px 14px;
+        border-radius: 999px;
+        background: #241e1a;
+        color: #ffffff;
+        text-decoration: none;
+        font-size: 0.84rem;
+        font-weight: 600;
+      }
+      .back:hover {
+        background: var(--primary);
+      }
+      h1 {
+        margin: 0 0 6px;
+        font-size: 1.5rem;
+      }
+      .updated {
+        margin: 0 0 22px;
+        color: var(--secondary);
+        font-size: 0.85rem;
+      }
+      h2 {
+        margin: 22px 0 8px;
+        font-size: 1.05rem;
+        color: var(--text);
+      }
+      p,
+      li {
+        color: var(--secondary);
+        font-size: 0.93rem;
+      }
+      ul {
+        padding-left: 20px;
+      }
+    </style>
+  </head>
+  <body>
+    <main class="wrap">
+      <div class="top">
+        <div class="brand">
+          <img src="/favicon.svg" alt="กินได้มั้ย?" />
+          <span>กินได้มั้ย? (KinDaiMai)</span>
+        </div>
+        <a class="back" href="/">← กลับหน้าแอป</a>
+      </div>
+
+      <h1>นโยบายความเป็นส่วนตัว (Privacy Policy)</h1>
+      <p class="updated">อัปเดตล่าสุด: 19 ธันวาคม 2026</p>
+
+      <p>
+        แอปพลิเคชัน <strong>กินได้มั้ย? (KinDaiMai)</strong> ให้ความสำคัญกับความเป็นส่วนตัวของผู้ใช้งาน
+        เอกสารนี้อธิบายว่าเราจัดเก็บและใช้งานข้อมูลใดบ้างเมื่อคุณเข้าใช้งานหรือเข้าสู่ระบบด้วยบัญชี Google
+      </p>
+
+      <h2>1. ข้อมูลที่เราจัดเก็บ</h2>
+      <ul>
+        <li>
+          <strong>ข้อมูลบัญชีจาก Google:</strong> ชื่อแสดงผล อีเมล รูปโปรไฟล์ และรหัสผู้ใช้ (User ID)
+          เพื่อใช้ระบุตัวตนและซิงก์ข้อมูลส่วนตัวของคุณข้ามอุปกรณ์
+        </li>
+        <li>
+          <strong>ข้อมูลการวางแผนงบค่ากิน:</strong> ยอดงบประมาณคงเหลือ จำนวนวันที่เหลือ งบกันตาย
+          รายการมื้อพิเศษที่ล็อกไว้ และบันทึกเช็กอินรายวัน
+        </li>
+      </ul>
+
+      <h2>2. วัตถุประสงค์การใช้งานข้อมูล</h2>
+      <ul>
+        <li>เพื่อบันทึกและซิงก์ข้อมูลการคำนวณงบค่ากินของคุณให้ใช้งานต่อเนื่องได้ทั้งบนคอมพิวเตอร์และโทรศัพท์มือถือ</li>
+        <li>เรา <strong>ไม่นำข้อมูลของคุณไปขาย แชร์ หรือเผยแพร่ให้บุคคลที่สาม</strong> เพื่อการโฆษณา</li>
+      </ul>
+
+      <h2>3. การจัดเก็บและความปลอดภัย</h2>
+      <p>
+        ข้อมูลที่ซิงก์ขึ้นคลาวด์ถูกจัดเก็บบนฐานข้อมูล <strong>Supabase (PostgreSQL)</strong>
+        พร้อมระบบป้องกันระดับแถว (Row Level Security) ซึ่งอนุญาตให้เฉพาะบัญชีเจ้าของข้อมูลเท่านั้นที่สามารถอ่าน
+        แก้ไข หรือลบข้อมูลของตนเองได้ หากใช้งานโดยไม่เข้าสู่ระบบ ข้อมูลจะเก็บไว้ในเบราว์เซอร์ของเครื่องคุณเท่านั้น
+        (<code>localStorage</code>)
+      </p>
+
+      <h2>4. การควบคุมและการลบข้อมูลของคุณ</h2>
+      <p>
+        คุณสามารถรีเซ็ตหรือลบข้อมูลงบประมาณและประวัติของคุณได้ทุกเมื่อผ่านปุ่ม <strong>รีเซ็ต</strong> ภายในแอป
+        และสามารถออกจากระบบได้ตลอดเวลา หากต้องการลบบัญชีถาวรสามารถติดต่อผู้พัฒนาได้ที่
+        <strong>aekdanaiuppakam@gmail.com</strong>
+      </p>
+    </main>
+  </body>
+</html>
