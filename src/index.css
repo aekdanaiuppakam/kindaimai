@@ -3143,3 +3143,685 @@ input {
     padding-bottom: calc(82px + env(safe-area-inset-bottom));
   }
 }
+
+/* ======================================================
+   Topbar Circle Buttons, Mascot Actions, Streak Strip,
+   Wardrobe Modal, Share Card Modal & Confetti
+   ====================================================== */
+.circle-icon-btn {
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text-secondary);
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: all 0.16s ease;
+}
+
+.circle-icon-btn:hover {
+  background: var(--surface-muted);
+  color: var(--primary);
+  border-color: var(--border-strong);
+}
+
+.streak-mini-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 0.69rem;
+  font-weight: 700;
+  background: var(--primary-tint);
+  color: var(--primary);
+  border: 1px solid #fbd3ba;
+}
+
+.mascot-action-bar {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin-top: 12px;
+  padding-top: 11px;
+  border-top: 1px dashed var(--border);
+}
+
+.mascot-util-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 7px 10px;
+  border-radius: 11px;
+  border: 1px solid var(--border);
+  background: rgba(255, 255, 255, 0.72);
+  color: var(--text-secondary);
+  font-size: 0.76rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.mascot-util-btn:hover {
+  border-color: var(--primary);
+  color: var(--primary);
+  background: var(--primary-tint);
+}
+
+/* 7-Day Streak Strip */
+.streak-strip {
+  margin-top: 12px;
+  padding-top: 11px;
+  border-top: 1px dashed var(--border);
+}
+
+.streak-strip-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-bottom: 10px;
+}
+
+.streak-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 0.75rem;
+  font-weight: 700;
+  color: var(--text);
+}
+
+.streak-legend {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.68rem;
+  color: var(--text-muted);
+}
+
+.legend-dot {
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  margin-left: 3px;
+}
+
+.legend-dot.saved {
+  background: var(--safe);
+}
+
+.legend-dot.over {
+  background: var(--danger);
+}
+
+.legend-dot.treat {
+  background: var(--primary);
+}
+
+.streak-days-row {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 6px;
+}
+
+.streak-day-cell {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: 6px 2px;
+  border-radius: 10px;
+  background: var(--surface-subtle);
+  border: 1px solid transparent;
+}
+
+.streak-day-cell.is-today {
+  border-color: var(--primary);
+  background: var(--primary-tint);
+}
+
+.streak-weekday {
+  font-size: 0.66rem;
+  font-weight: 600;
+  color: var(--text-muted);
+}
+
+.streak-dot {
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+  background: var(--border-strong);
+  opacity: 0.55;
+}
+
+.streak-dot.status-saved {
+  background: var(--safe);
+  opacity: 1;
+  box-shadow: 0 0 0 3px var(--safe-bg);
+}
+
+.streak-dot.status-over {
+  background: var(--danger);
+  opacity: 1;
+  box-shadow: 0 0 0 3px var(--danger-bg);
+}
+
+.streak-dot.status-treat {
+  background: var(--primary);
+  opacity: 1;
+  box-shadow: 0 0 0 3px var(--primary-tint);
+}
+
+.streak-daynum {
+  font-size: 0.67rem;
+  font-weight: 700;
+  color: var(--text-secondary);
+}
+
+/* Wardrobe Modal */
+.wardrobe-modal-card {
+  max-width: 440px;
+}
+
+.wardrobe-preview-stage {
+  display: flex;
+  justify-content: center;
+  padding: 6px 0 2px;
+}
+
+.wardrobe-preview-stage .cat-svg {
+  width: 122px;
+  height: 112px;
+}
+
+.wardrobe-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  text-align: left;
+}
+
+.wardrobe-item {
+  border: 1.5px solid var(--border);
+  border-radius: 16px;
+  padding: 11px 12px;
+  background: var(--surface-subtle);
+  color: var(--text);
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  transition: all 0.16s ease;
+}
+
+.wardrobe-item:hover:not(:disabled) {
+  border-color: var(--primary);
+  background: var(--primary-tint);
+}
+
+.wardrobe-item.equipped {
+  border-color: var(--primary);
+  background: var(--primary-tint);
+  box-shadow: 0 0 0 2px rgba(232, 111, 58, 0.16);
+}
+
+.wardrobe-item.locked {
+  opacity: 0.58;
+  cursor: not-allowed;
+}
+
+.wardrobe-item-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.wardrobe-emoji {
+  font-size: 1.25rem;
+  line-height: 1;
+}
+
+.wardrobe-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 2px 7px;
+  border-radius: 999px;
+  font-size: 0.66rem;
+  font-weight: 700;
+}
+
+.wardrobe-badge.equipped {
+  background: var(--primary);
+  color: #ffffff;
+}
+
+.wardrobe-badge.ready {
+  background: var(--safe-bg);
+  color: var(--safe);
+  border: 1px solid var(--safe-border);
+}
+
+.wardrobe-badge.locked {
+  background: var(--surface-muted);
+  color: var(--text-muted);
+}
+
+.wardrobe-item-name {
+  font-size: 0.84rem;
+  font-weight: 700;
+  color: var(--text);
+}
+
+.wardrobe-item-hint {
+  font-size: 0.7rem;
+  color: var(--text-muted);
+  line-height: 1.35;
+}
+
+/* Share Card Modal */
+.share-modal-card {
+  max-width: 420px;
+}
+
+.share-theme-row {
+  display: inline-flex;
+  gap: 6px;
+  padding: 4px;
+  border-radius: 999px;
+  background: var(--surface-muted);
+  margin-bottom: 12px;
+}
+
+.share-theme-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 12px;
+  border-radius: 999px;
+  border: none;
+  background: transparent;
+  color: var(--text-secondary);
+  font-size: 0.76rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.share-theme-chip.active {
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.08);
+}
+
+.share-card-preview {
+  border-radius: 22px;
+  padding: 18px 16px;
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  border: 1.5px solid var(--border);
+}
+
+.share-card-preview.theme-light {
+  background: linear-gradient(155deg, #fff8f0 0%, #ffffff 50%, #eef8f2 100%);
+  color: #241e1a;
+  border-color: #ebe3d8;
+}
+
+.share-card-preview.theme-dark {
+  background: linear-gradient(155deg, #1d1815 0%, #26201c 55%, #171412 100%);
+  color: #f6f1ea;
+  border-color: #3a322b;
+}
+
+.scp-brand {
+  font-size: 0.72rem;
+  font-weight: 600;
+  opacity: 0.72;
+}
+
+.scp-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 10px;
+  border-radius: 999px;
+  font-size: 0.72rem;
+  font-weight: 700;
+  background: rgba(232, 111, 58, 0.14);
+  color: #e86f3a;
+}
+
+.scp-cat .cat-svg {
+  width: 108px;
+  height: 98px;
+}
+
+.scp-label {
+  font-size: 0.77rem;
+  font-weight: 600;
+  opacity: 0.78;
+}
+
+.scp-amount {
+  font-size: 2.15rem;
+  font-weight: 800;
+  line-height: 1.05;
+  letter-spacing: -0.025em;
+}
+
+.scp-amount span {
+  font-size: 0.85rem;
+  font-weight: 600;
+  opacity: 0.7;
+}
+
+.scp-sub {
+  padding: 6px 12px;
+  border-radius: 10px;
+  font-size: 0.73rem;
+  font-weight: 600;
+  background: rgba(128, 128, 128, 0.12);
+}
+
+.scp-quote {
+  margin: 4px 0 0;
+  font-size: 0.75rem;
+  line-height: 1.45;
+  opacity: 0.85;
+}
+
+.scp-streak {
+  font-size: 0.73rem;
+  font-weight: 700;
+  color: #e86f3a;
+  margin-top: 2px;
+}
+
+/* Confetti Burst Overlay */
+.confetti-layer {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 120;
+  overflow: hidden;
+}
+
+.confetti-piece {
+  position: absolute;
+  top: -12px;
+  border-radius: 2px;
+  animation-name: confettiFall;
+  animation-timing-function: cubic-bezier(0.2, 0.65, 0.4, 1);
+  animation-fill-mode: forwards;
+}
+
+.confetti-piece.is-round {
+  border-radius: 50%;
+}
+
+@keyframes confettiFall {
+  0% {
+    transform: translate3d(0, 0, 0) rotate(0deg);
+    opacity: 1;
+  }
+  80% {
+    opacity: 0.95;
+  }
+  100% {
+    transform: translate3d(var(--drift, 0px), 102vh, 0) rotate(560deg);
+    opacity: 0;
+  }
+}
+
+/* ======================================================
+   Warm Dark Mode ("โหมดดึกหิวชาบู")
+   ====================================================== */
+[data-theme='dark'] {
+  color-scheme: dark;
+  --bg: #171412;
+  --surface: #211d1a;
+  --surface-subtle: #29231f;
+  --surface-muted: #322b26;
+  --border: #362f2a;
+  --border-strong: #494039;
+
+  --text: #f5efe8;
+  --text-secondary: #bdb2a7;
+  --text-muted: #8b8076;
+
+  --primary: #f0834f;
+  --primary-hover: #f59566;
+  --primary-soft: rgba(240, 131, 79, 0.22);
+  --primary-tint: rgba(240, 131, 79, 0.12);
+
+  --ink-btn: #f5efe8;
+  --ink-btn-hover: #ffffff;
+
+  --safe: #48b88e;
+  --safe-bg: rgba(72, 184, 142, 0.14);
+  --safe-border: rgba(72, 184, 142, 0.32);
+
+  --tight: #eab048;
+  --tight-bg: rgba(234, 176, 72, 0.14);
+  --tight-border: rgba(234, 176, 72, 0.32);
+
+  --danger: #f06873;
+  --danger-bg: rgba(240, 104, 115, 0.15);
+  --danger-border: rgba(240, 104, 115, 0.34);
+
+  --shadow-sm: 0 4px 18px rgba(0, 0, 0, 0.28);
+  --shadow-md: 0 12px 32px rgba(0, 0, 0, 0.42);
+}
+
+[data-theme='dark'] body {
+  background-image:
+    radial-gradient(circle at 12% 0%, rgba(240, 131, 79, 0.1), transparent 36%),
+    radial-gradient(circle at 88% 4%, rgba(72, 184, 142, 0.08), transparent 34%);
+}
+
+[data-theme='dark'] .topbar {
+  background: rgba(23, 20, 18, 0.84);
+  border-bottom-color: rgba(54, 47, 42, 0.9);
+}
+
+[data-theme='dark'] .brand-icon {
+  background: linear-gradient(145deg, #352820, #4a3528);
+  border-color: #5b4131;
+}
+
+[data-theme='dark'] .login-pill-btn,
+[data-theme='dark'] .primary-btn,
+[data-theme='dark'] .mode-select-pill.on,
+[data-theme='dark'] .preset-chip-none.active,
+[data-theme='dark'] .mobile-nav-btn.active {
+  background: #f5efe8;
+  border-color: #f5efe8;
+  color: #1c1815;
+}
+
+[data-theme='dark'] .primary-btn:hover:not(:disabled),
+[data-theme='dark'] .login-pill-btn:hover {
+  background: var(--primary);
+  border-color: var(--primary);
+  color: #171412;
+}
+
+[data-theme='dark'] .btn-topup-submit {
+  background: var(--safe);
+  color: #11241c;
+}
+
+[data-theme='dark'] .btn-topup-submit:hover:not(:disabled) {
+  background: #5bc99f;
+  color: #11241c;
+}
+
+[data-theme='dark'] .text-input:focus {
+  background: #231e1b;
+}
+
+[data-theme='dark'] .slider-value-box,
+[data-theme='dark'] .date-shortcut input[type='date'],
+[data-theme='dark'] .mode-card,
+[data-theme='dark'] .mission-phase,
+[data-theme='dark'] .mission-item,
+[data-theme='dark'] .btn-switch-mode,
+[data-theme='dark'] .google-login-btn,
+[data-theme='dark'] .mascot-source-btn,
+[data-theme='dark'] .segment-btn.active {
+  background: #29231f;
+  color: var(--text);
+}
+
+[data-theme='dark'] .mode-card.selectable.selected {
+  background: linear-gradient(180deg, rgba(240, 131, 79, 0.14) 0%, #29231f 48%);
+  border-color: var(--primary);
+}
+
+[data-theme='dark'] .mission-card {
+  border-color: rgba(240, 131, 79, 0.38);
+  background: linear-gradient(175deg, rgba(240, 131, 79, 0.12) 0%, #211d1a 40%);
+}
+
+[data-theme='dark'] .mission-phase.phase-normal {
+  background: rgba(72, 184, 142, 0.1);
+}
+
+[data-theme='dark'] .mission-item.is-ready {
+  background: rgba(72, 184, 142, 0.1);
+}
+
+[data-theme='dark'] .mascot-card.mascot-mood-happy,
+[data-theme='dark'] .mascot-card.mascot-mood-celebrate {
+  background: linear-gradient(160deg, #25211d 0%, #211d1a 52%, rgba(72, 184, 142, 0.12) 100%);
+  border-color: rgba(72, 184, 142, 0.28);
+}
+
+[data-theme='dark'] .mascot-card.mascot-mood-mission {
+  background: linear-gradient(160deg, #28201b 0%, #211d1a 55%, rgba(240, 131, 79, 0.14) 100%);
+  border-color: rgba(240, 131, 79, 0.34);
+}
+
+[data-theme='dark'] .mascot-card.mascot-mood-tight {
+  background: linear-gradient(160deg, #27221a 0%, #211d1a 58%, rgba(234, 176, 72, 0.13) 100%);
+  border-color: rgba(234, 176, 72, 0.32);
+}
+
+[data-theme='dark'] .mascot-card.mascot-mood-sad,
+[data-theme='dark'] .mascot-card.mascot-mood-broke {
+  background: linear-gradient(160deg, #241e20 0%, #211d1a 56%, rgba(240, 104, 115, 0.14) 100%);
+  border-color: rgba(240, 104, 115, 0.32);
+}
+
+[data-theme='dark'] .mascot-stage-btn,
+[data-theme='dark'] .mascot-compact-avatar,
+[data-theme='dark'] .mascot-speech,
+[data-theme='dark'] .mascot-util-btn {
+  background: rgba(23, 20, 18, 0.55);
+  border-color: var(--border);
+}
+
+[data-theme='dark'] .mascot-thought-bubble {
+  background: #2b2420;
+  border-color: rgba(240, 131, 79, 0.5);
+  color: #f6b087;
+}
+
+[data-theme='dark'] .mascot-hero-amount.mood-happy,
+[data-theme='dark'] .mascot-hero-amount.mood-celebrate {
+  color: var(--safe);
+}
+
+[data-theme='dark'] .mascot-hero-amount.mood-mission {
+  color: var(--primary);
+}
+
+[data-theme='dark'] .mascot-hero-amount.mood-tight {
+  color: var(--tight);
+}
+
+[data-theme='dark'] .range-slider {
+  background: linear-gradient(
+    to right,
+    var(--primary) 0%,
+    var(--primary) var(--slider-fill),
+    #3d352f var(--slider-fill),
+    #3d352f 100%
+  );
+}
+
+[data-theme='dark'] .range-slider::-webkit-slider-thumb {
+  background: #211d1a;
+}
+
+[data-theme='dark'] .switch {
+  background: #473e37;
+}
+
+[data-theme='dark'] .feedback-banner.positive {
+  color: #7cdbb8;
+}
+
+[data-theme='dark'] .feedback-banner.warning {
+  color: #f2c672;
+}
+
+[data-theme='dark'] .over-reserved-banner {
+  color: #f89ba2;
+}
+
+[data-theme='dark'] .reserved-summary {
+  color: #f6b087;
+  border-color: rgba(240, 131, 79, 0.35);
+}
+
+[data-theme='dark'] .mobile-bottom-nav {
+  background: rgba(33, 29, 26, 0.92);
+  border-color: var(--border);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
+}
+
+[data-theme='dark'] .app-footer {
+  background: rgba(23, 20, 18, 0.75);
+  border-top-color: var(--border);
+}
+
+[data-theme='dark'] .toast-pill {
+  background: #f5efe8;
+  color: #1c1815;
+}
+
+[data-theme='dark'] .log-item > div > div:first-child {
+  color: var(--text) !important;
+}
+
+[data-theme='dark'] .auth-setup-note {
+  color: #f2c672;
+}
+
+[data-theme='dark'] .auth-setup-note code {
+  background: rgba(0, 0, 0, 0.35);
+}
+
+@media (max-width: 480px) {
+  .wardrobe-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .confetti-piece {
+    display: none;
+  }
+}

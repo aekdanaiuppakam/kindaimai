@@ -9,7 +9,11 @@ import {
   Cloud,
   CloudOff,
   Loader2,
-  Share2
+  Share2,
+  Sun,
+  Moon,
+  Volume2,
+  VolumeX
 } from 'lucide-react';
 import CatMascotCard from './components/CatMascotCard.jsx';
 import BudgetSetupCard from './components/BudgetSetupCard.jsx';
@@ -20,6 +24,9 @@ import PlannedTreatsPanel from './components/PlannedTreatsPanel.jsx';
 import DailyCheckInPanel from './components/DailyCheckInPanel.jsx';
 import AuthModal from './components/AuthModal.jsx';
 import ConfirmResetModal from './components/ConfirmResetModal.jsx';
+import WardrobeModal from './components/WardrobeModal.jsx';
+import ShareCardModal from './components/ShareCardModal.jsx';
+import ConfettiBurst from './components/ConfettiBurst.jsx';
 import {
   simulateTreat,
   computeActivePlan,
@@ -32,11 +39,17 @@ import {
   formatBaht
 } from './utils/calculator.js';
 import { resolveMascotState, PET_LINES } from './utils/mascot.js';
+import { computeStreakAndCalendar, getUnlockedAccessories } from './utils/gamification.js';
+import { playSound } from './utils/sound.js';
 import {
   NO_TREAT_DRAFT,
   loadAppState,
   saveAppState,
-  resetAppState
+  resetAppState,
+  loadThemePreference,
+  saveThemePreference,
+  loadSoundPreference,
+  saveSoundPreference
 } from './utils/storage.js';
 import { supabase, isSupabaseConfigured, signOutUser } from './lib/supabase.js';
 import { fetchCloudState, upsertCloudState } from './utils/cloudSync.js';
@@ -64,6 +77,8 @@ export default function App() {
   }
 
   const [appState, setAppState] = useState(() => initialSyncRef.current.state);
+  const [theme, setTheme] = useState(() => loadThemePreference());
+  const [soundEnabled, setSoundEnabled] = useState(() => loadSoundPreference());
   const [resetToken, setResetToken] = useState(0);
   const [lockMode, setLockMode] = useState('countdown');
   const [lockNotice, setLockNotice] = useState(null);
@@ -72,27 +87,41 @@ export default function App() {
   const [mobileTab, setMobileTab] = useState('home'); // 'home' | 'simulate' | 'settings'
   const [authModalOpen, setAuthModalOpen] = useState(false);
   const [resetModalOpen, setResetModalOpen] = useState(false);
+  const [wardrobeOpen, setWardrobeOpen] = useState(false);
+  const [shareCardOpen, setShareCardOpen] = useState(false);
+  const [confettiId, setConfettiId] = useState(0);
   const [authUser, setAuthUser] = useState(null);
   const [syncStatus, setSyncStatus] = useState('local'); // 'local' | 'loading' | 'saving' | 'synced' | 'error'
   const [toastMsg, setToastMsg] = useState(null);
 
   const reactionTimerRef = useRef(null);
   const toastTimerRef = useRef(null);
+  const confettiTimerRef = useRef(null);
   const petIndexRef = useRef(0);
   const appStateRef = useRef(appState);
   const cloudHydratedUserIdRef = useRef(null);
   const skipNextCloudSaveRef = useRef(false);
   const cloudSaveTimerRef = useRef(null);
+  const prevUnlockedIdsRef = useRef(null);
 
   appStateRef.current = appState;
 
-  const showToast = (message, durationMs = 3000) => {
+  const showToast = (message, durationMs = 3200) => {
     if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
     setToastMsg(message);
     toastTimerRef.current = setTimeout(() => {
       setToastMsg(null);
       toastTimerRef.current = null;
     }, durationMs);
+  };
+
+  const triggerConfetti = () => {
+    if (confettiTimerRef.current) clearTimeout(confettiTimerRef.current);
+    setConfettiId((prev) => prev + 1);
+    confettiTimerRef.current = setTimeout(() => {
+      setConfettiId(0);
+      confettiTimerRef.current = null;
+    }, 2400);
   };
 
   const triggerReaction = (reactionPayload, durationMs = 3600) => {
@@ -106,6 +135,20 @@ export default function App() {
     }, durationMs);
   };
 
+  // Sync Warm Dark Mode attribute & mobile browser theme-color
+  useEffect(() => {
+    document.documentElement.dataset.theme = theme;
+    saveThemePreference(theme);
+    const metaTheme = document.querySelector('meta[name="theme-color"]');
+    if (metaTheme) {
+      metaTheme.setAttribute('content', theme === 'dark' ? '#171412' : '#FAF8F4');
+    }
+  }, [theme]);
+
+  useEffect(() => {
+    saveSoundPreference(soundEnabled);
+  }, [soundEnabled]);
+
   useEffect(() => {
     if (initialSyncRef.current?.rolledDays > 0) {
       showToast(
@@ -116,6 +159,7 @@ export default function App() {
     return () => {
       if (reactionTimerRef.current) clearTimeout(reactionTimerRef.current);
       if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
+      if (confettiTimerRef.current) clearTimeout(confettiTimerRef.current);
       if (cloudSaveTimerRef.current) clearTimeout(cloudSaveTimerRef.current);
     };
   }, []);
@@ -234,12 +278,139 @@ export default function App() {
     };
   }, [appState, authUser?.id]);
 
+  const activePlan = useMemo(
+    () =>
+      computeActivePlan({
+        remainingBudget: appState.budget.remainingBudget,
+        daysLeft: appState.budget.daysLeft,
+        survivalFloor: appState.budget.survivalFloor,
+        plannedTreats: appState.plannedTreats
+      }),
+    [appState.budget, appState.plannedTreats]
+  );
+
+  const monthlyStats = useMemo(
+    () => computeMonthlyStats(appState.dailyLogs),
+    [appState.dailyLogs]
+  );
+
+  const streakInfo = useMemo(
+    () => computeStreakAndCalendar(appState.dailyLogs),
+    [appState.dailyLogs]
+  );
+
+  const accessories = useMemo(
+    () =>
+      getUnlockedAccessories({
+        checkInDays: monthlyStats.checkInDays,
+        totalTopUp: monthlyStats.totalTopUp,
+        netSaved: monthlyStats.netSaved,
+        treatsCompleted: monthlyStats.treatsCompleted,
+        bestStreak: streakInfo.bestStreak
+      }),
+    [monthlyStats, streakInfo.bestStreak]
+  );
+
+  const effectiveAccessory = useMemo(() => {
+    const found = accessories.find((a) => a.id === appState.equippedAccessory);
+    return found && found.unlocked ? found.id : 'none';
+  }, [accessories, appState.equippedAccessory]);
+
+  const unlockedCount = useMemo(
+    () => accessories.filter((a) => a.unlocked).length,
+    [accessories]
+  );
+
+  // Celebrate when a new cat wardrobe accessory unlocks!
+  useEffect(() => {
+    const unlockedIds = new Set(accessories.filter((a) => a.unlocked).map((a) => a.id));
+    if (prevUnlockedIdsRef.current === null) {
+      prevUnlockedIdsRef.current = unlockedIds;
+      return;
+    }
+    const newlyUnlocked = accessories.find(
+      (a) => a.unlocked && !prevUnlockedIdsRef.current.has(a.id)
+    );
+    prevUnlockedIdsRef.current = unlockedIds;
+
+    if (newlyUnlocked) {
+      playSound('celebrate', soundEnabled);
+      triggerConfetti();
+      showToast(
+        `ปลดล็อก "${newlyUnlocked.emoji} ${newlyUnlocked.name}" ให้น้องส้มแล้ว! กด "แต่งตัวน้อง" ได้เลย`,
+        4500
+      );
+    }
+  }, [accessories, soundEnabled]);
+
+  const simulation = useMemo(
+    () =>
+      simulateTreat({
+        remainingBudget: appState.budget.remainingBudget,
+        daysLeft: appState.budget.daysLeft,
+        reservedTotal: activePlan.totalCost,
+        survivalFloor: appState.budget.survivalFloor,
+        treatCost: appState.treatDraft.cost,
+        daysUntilTreat: appState.treatDraft.daysUntil,
+        replaceDayMeal: appState.treatDraft.replaceDayMeal
+      }),
+    [appState.budget, activePlan.totalCost, appState.treatDraft]
+  );
+
+  const mascot = useMemo(
+    () =>
+      resolveMascotState({
+        activePlan,
+        simulation,
+        treatDraft: appState.treatDraft,
+        lockMode,
+        budget: appState.budget,
+        reaction: catReaction,
+        preferActual: preferActualMascot
+      }),
+    [activePlan, simulation, appState.treatDraft, lockMode, appState.budget, catReaction, preferActualMascot]
+  );
+
+  const handleToggleTheme = () => {
+    playSound('pop', soundEnabled);
+    setTheme((prev) => (prev === 'dark' ? 'light' : 'dark'));
+  };
+
+  const handleToggleSound = () => {
+    const next = !soundEnabled;
+    setSoundEnabled(next);
+    if (next) {
+      playSound('pop', true);
+      showToast('เปิดเสียงเอฟเฟกต์แล้ว 🔊', 2000);
+    } else {
+      showToast('ปิดเสียงเอฟเฟกต์แล้ว 🔇', 2000);
+    }
+  };
+
+  const handleSelectAccessory = (accId) => {
+    playSound('pop', soundEnabled);
+    setAppState((prev) => ({
+      ...prev,
+      equippedAccessory: accId
+    }));
+    const item = accessories.find((a) => a.id === accId);
+    if (item) {
+      showToast(
+        accId === 'none'
+          ? 'ถอดของแต่งตัวน้องส้มแล้ว'
+          : `น้องส้มใส่ ${item.emoji} ${item.name} แล้ว!`,
+        2200
+      );
+    }
+  };
+
   const handleSignOut = async () => {
     try {
       if (cloudSaveTimerRef.current) clearTimeout(cloudSaveTimerRef.current);
       cloudHydratedUserIdRef.current = null;
       await signOutUser();
       const fresh = resetAppState();
+      prevUnlockedIdsRef.current = new Set(['none']);
       setAuthUser(null);
       setSyncStatus('local');
       setAppState(fresh);
@@ -280,55 +451,12 @@ export default function App() {
         return;
       }
     } catch {
-      // User dismissed share sheet or clipboard denied
+      // User dismissed share sheet
     }
   };
 
-  const activePlan = useMemo(
-    () =>
-      computeActivePlan({
-        remainingBudget: appState.budget.remainingBudget,
-        daysLeft: appState.budget.daysLeft,
-        survivalFloor: appState.budget.survivalFloor,
-        plannedTreats: appState.plannedTreats
-      }),
-    [appState.budget, appState.plannedTreats]
-  );
-
-  const monthlyStats = useMemo(
-    () => computeMonthlyStats(appState.dailyLogs),
-    [appState.dailyLogs]
-  );
-
-  const simulation = useMemo(
-    () =>
-      simulateTreat({
-        remainingBudget: appState.budget.remainingBudget,
-        daysLeft: appState.budget.daysLeft,
-        reservedTotal: activePlan.totalCost,
-        survivalFloor: appState.budget.survivalFloor,
-        treatCost: appState.treatDraft.cost,
-        daysUntilTreat: appState.treatDraft.daysUntil,
-        replaceDayMeal: appState.treatDraft.replaceDayMeal
-      }),
-    [appState.budget, activePlan.totalCost, appState.treatDraft]
-  );
-
-  const mascot = useMemo(
-    () =>
-      resolveMascotState({
-        activePlan,
-        simulation,
-        treatDraft: appState.treatDraft,
-        lockMode,
-        budget: appState.budget,
-        reaction: catReaction,
-        preferActual: preferActualMascot
-      }),
-    [activePlan, simulation, appState.treatDraft, lockMode, appState.budget, catReaction, preferActualMascot]
-  );
-
   const handlePetCat = () => {
+    playSound('meow', soundEnabled);
     const line = PET_LINES[petIndexRef.current % PET_LINES.length];
     petIndexRef.current += 1;
     triggerReaction(
@@ -374,6 +502,7 @@ export default function App() {
   const handleLockTreat = () => {
     if (!simulation.hasTreat || !simulation.canAffordAtAll) return;
 
+    playSound('pop', soundEnabled);
     const todayISO = getTodayISO();
     const checkedInToday = appState.budget.lastCheckedInDateISO === todayISO;
     const treatName = appState.treatDraft.name.trim() || 'มื้อพิเศษ';
@@ -488,6 +617,8 @@ export default function App() {
     const todayISO = getTodayISO();
     const eatenTarget = appState.plannedTreats.find((item) => item.id === id);
     if (eatenTarget) {
+      playSound('celebrate', soundEnabled);
+      triggerConfetti();
       triggerReaction(
         {
           mood: 'celebrate',
@@ -573,6 +704,7 @@ export default function App() {
     const safeAmount = Math.max(0, Number.isFinite(amount) ? amount : 0);
     if (safeAmount <= 0) return;
 
+    playSound('ding', soundEnabled);
     triggerReaction(
       {
         mood: 'celebrate',
@@ -618,6 +750,7 @@ export default function App() {
     const todayISO = getTodayISO();
 
     if (deductDay && amount <= expectedDaily) {
+      playSound('ding', soundEnabled);
       triggerReaction(
         {
           mood: 'celebrate',
@@ -630,6 +763,8 @@ export default function App() {
         },
         3200
       );
+    } else {
+      playSound('pop', soundEnabled);
     }
 
     setAppState((prev) => {
@@ -791,6 +926,7 @@ export default function App() {
 
   const handleConfirmReset = () => {
     const fresh = resetAppState();
+    prevUnlockedIdsRef.current = new Set(['none']);
     setAppState(fresh);
     setLockMode('countdown');
     setLockNotice(null);
@@ -803,6 +939,8 @@ export default function App() {
 
   return (
     <div className="app-shell">
+      <ConfettiBurst burstId={confettiId} />
+
       <header className="topbar">
         <div className="topbar-inner">
           <div className="brand">
@@ -818,6 +956,26 @@ export default function App() {
           </div>
 
           <div className="topbar-actions">
+            <button
+              type="button"
+              className="circle-icon-btn"
+              onClick={handleToggleSound}
+              title={soundEnabled ? 'ปิดเสียงเอฟเฟกต์' : 'เปิดเสียงเอฟเฟกต์'}
+              aria-label={soundEnabled ? 'ปิดเสียงเอฟเฟกต์' : 'เปิดเสียงเอฟเฟกต์'}
+            >
+              {soundEnabled ? <Volume2 size={15} /> : <VolumeX size={15} />}
+            </button>
+
+            <button
+              type="button"
+              className="circle-icon-btn"
+              onClick={handleToggleTheme}
+              title={theme === 'dark' ? 'สลับเป็นโหมดสว่าง' : 'สลับเป็นโหมดดึก (Dark Mode)'}
+              aria-label={theme === 'dark' ? 'สลับเป็นโหมดสว่าง' : 'สลับเป็นโหมดดึก'}
+            >
+              {theme === 'dark' ? <Sun size={15} /> : <Moon size={15} />}
+            </button>
+
             {authUser ? (
               <div className="user-account-pill">
                 {authUser.user_metadata?.avatar_url ? (
@@ -899,15 +1057,21 @@ export default function App() {
               mascot={mascot}
               budget={appState.budget}
               activePlan={activePlan}
+              accessory={effectiveAccessory}
+              unlockedCount={unlockedCount}
+              totalAccessories={accessories.length}
+              currentStreak={streakInfo.currentStreak}
               hasSimulatorTreat={simulation.hasTreat}
               preferActual={preferActualMascot}
               onTogglePreferActual={() => setPreferActualMascot((prev) => !prev)}
+              onOpenWardrobe={() => setWardrobeOpen(true)}
+              onOpenShareCard={() => setShareCardOpen(true)}
               onPetCat={handlePetCat}
             />
           </div>
 
           <div className="panel-slot slot-stats">
-            <MonthlyStatsCard stats={monthlyStats} />
+            <MonthlyStatsCard stats={monthlyStats} streakInfo={streakInfo} />
           </div>
 
           <div className="panel-slot slot-settings">
@@ -938,6 +1102,7 @@ export default function App() {
               mascot={mascot}
               budget={appState.budget}
               activePlan={activePlan}
+              accessory={effectiveAccessory}
               hasSimulatorTreat={simulation.hasTreat}
               preferActual={preferActualMascot}
               compact
@@ -989,9 +1154,13 @@ export default function App() {
         <div className="app-footer-inner">
           <span>กินได้มั้ย? (KinDaiMai) • วางแผนงบค่ากินกับน้องส้ม</span>
           <div className="footer-links">
+            <button type="button" className="footer-action" onClick={() => setShareCardOpen(true)}>
+              การ์ดแชร์
+            </button>
+            <span aria-hidden="true">•</span>
             <button type="button" className="footer-action" onClick={handleShareApp}>
               <Share2 size={13} />
-              แชร์เว็บนี้
+              แชร์ลิงก์
             </button>
             <span aria-hidden="true">•</span>
             <a href="/privacy.html" className="footer-link">
@@ -1048,6 +1217,27 @@ export default function App() {
         isLoggedIn={Boolean(authUser)}
         onCancel={() => setResetModalOpen(false)}
         onConfirm={handleConfirmReset}
+      />
+
+      <WardrobeModal
+        open={wardrobeOpen}
+        mood={mascot.mood}
+        accessories={accessories}
+        equippedId={effectiveAccessory}
+        onSelect={handleSelectAccessory}
+        onClose={() => setWardrobeOpen(false)}
+      />
+
+      <ShareCardModal
+        open={shareCardOpen}
+        mascot={mascot}
+        activePlan={activePlan}
+        budget={appState.budget}
+        streak={streakInfo.currentStreak}
+        accessory={effectiveAccessory}
+        defaultDark={theme === 'dark'}
+        onClose={() => setShareCardOpen(false)}
+        onShared={(msg) => showToast(msg)}
       />
     </div>
   );

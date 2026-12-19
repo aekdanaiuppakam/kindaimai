@@ -1,5 +1,13 @@
 import React from 'react';
-import { Heart, Eye, ArrowRight, AlertTriangle } from 'lucide-react';
+import {
+  Heart,
+  Eye,
+  ArrowRight,
+  AlertTriangle,
+  Shirt,
+  Camera,
+  Flame
+} from 'lucide-react';
 import OrangeCatSvg from './OrangeCatSvg.jsx';
 import { formatBaht } from '../utils/calculator';
 
@@ -7,10 +15,16 @@ export default function CatMascotCard({
   mascot,
   budget,
   activePlan,
+  accessory = 'none',
+  unlockedCount = 1,
+  totalAccessories = 5,
+  currentStreak = 0,
   hasSimulatorTreat,
   preferActual,
   compact = false,
   onTogglePreferActual,
+  onOpenWardrobe,
+  onOpenShareCard,
   onPetCat
 }) {
   const {
@@ -41,7 +55,7 @@ export default function CatMascotCard({
             onClick={onPetCat}
             aria-label="ลูบหัวน้องส้ม"
           >
-            <OrangeCatSvg mood={mood} />
+            <OrangeCatSvg mood={mood} accessory={accessory} />
           </button>
 
           <div className="mascot-compact-info">
@@ -84,6 +98,11 @@ export default function CatMascotCard({
             <span>{meta.emoji}</span>
             <span>{meta.label}</span>
           </span>
+          {currentStreak > 0 && (
+            <span className="streak-mini-pill num" title="คุมงบเข้าเป้าติดต่อกัน">
+              <Flame size={11} /> {currentStreak} วัน
+            </span>
+          )}
         </div>
 
         {hasSimulatorTreat && (
@@ -113,7 +132,7 @@ export default function CatMascotCard({
               </span>
               {normalSeg && (
                 <>
-                  <ArrowRight size={12} color="#9a9088" />
+                  <ArrowRight size={12} color="var(--text-muted)" />
                   <span className="split-pill normal num">
                     อีก {normalSeg.days} วัน {formatBaht(normalSeg.dailyBudget)}฿
                   </span>
@@ -147,7 +166,7 @@ export default function CatMascotCard({
             </div>
           )}
 
-          <OrangeCatSvg mood={mood} />
+          <OrangeCatSvg mood={mood} accessory={accessory} />
 
           <span className="mascot-pet-hint" aria-hidden="true">
             <Heart size={10} /> ลูบหัวน้องส้ม
@@ -172,6 +191,28 @@ export default function CatMascotCard({
             style={{ width: `${meta.meterPercent}%` }}
           />
         </div>
+      </div>
+
+      {/* Subtle Mascot Utility Bar: Wardrobe & Share Story Card */}
+      <div className="mascot-action-bar">
+        <button
+          type="button"
+          className="mascot-util-btn"
+          onClick={onOpenWardrobe}
+          title="เปิดตู้เสื้อผ้าน้องส้ม"
+        >
+          <Shirt size={13} />
+          <span>แต่งตัวน้อง ({unlockedCount}/{totalAccessories})</span>
+        </button>
+        <button
+          type="button"
+          className="mascot-util-btn"
+          onClick={onOpenShareCard}
+          title="สร้างการ์ดสวยๆ สำหรับแชร์ลง IG Story หรือ LINE"
+        >
+          <Camera size={13} />
+          <span>การ์ดแชร์</span>
+        </button>
       </div>
 
       {activePlan.isOverReserved && (

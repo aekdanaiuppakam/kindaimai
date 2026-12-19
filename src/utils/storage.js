@@ -3,9 +3,12 @@
  * Shared sanitization ensures both localStorage and Supabase Cloud Sync stay safe.
  */
 
-import { addDaysISO, getTodayISO, isValidISODate } from './calculator';
+import { addDaysISO, getTodayISO, isValidISODate } from './calculator.js';
 
 const STORAGE_KEY = 'kindaimai_demo_state_v1';
+const THEME_KEY = 'kindaimai_theme_v1';
+const SOUND_KEY = 'kindaimai_sound_v1';
+const VALID_ACCESSORIES = new Set(['none', 'bow', 'sunglasses', 'chef', 'crown']);
 
 export const NO_TREAT_DRAFT = {
   emoji: '',
@@ -26,7 +29,8 @@ export function createDefaultState(todayISO = getTodayISO()) {
     },
     treatDraft: { ...NO_TREAT_DRAFT },
     plannedTreats: [],
-    dailyLogs: []
+    dailyLogs: [],
+    equippedAccessory: 'none'
   };
 }
 
@@ -180,8 +184,51 @@ export function sanitizeAppState(parsed) {
     },
     treatDraft: sanitizeTreatDraft(parsed?.treatDraft),
     plannedTreats: sanitizePlannedTreats(parsed?.plannedTreats),
-    dailyLogs: sanitizeDailyLogs(parsed?.dailyLogs)
+    dailyLogs: sanitizeDailyLogs(parsed?.dailyLogs),
+    equippedAccessory:
+      typeof parsed?.equippedAccessory === 'string' && VALID_ACCESSORIES.has(parsed.equippedAccessory)
+        ? parsed.equippedAccessory
+        : 'none'
   };
+}
+
+export function loadThemePreference() {
+  try {
+    const saved = window.localStorage.getItem(THEME_KEY);
+    if (saved === 'dark' || saved === 'light') return saved;
+    if (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches) {
+      return 'dark';
+    }
+  } catch {
+    // Ignore
+  }
+  return 'light';
+}
+
+export function saveThemePreference(theme) {
+  try {
+    window.localStorage.setItem(THEME_KEY, theme);
+  } catch {
+    // Ignore
+  }
+}
+
+export function loadSoundPreference() {
+  try {
+    const saved = window.localStorage.getItem(SOUND_KEY);
+    if (saved === 'off') return false;
+  } catch {
+    // Ignore
+  }
+  return true;
+}
+
+export function saveSoundPreference(enabled) {
+  try {
+    window.localStorage.setItem(SOUND_KEY, enabled ? 'on' : 'off');
+  } catch {
+    // Ignore
+  }
 }
 
 export function loadAppState() {

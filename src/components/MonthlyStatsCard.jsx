@@ -1,14 +1,19 @@
 import React from 'react';
-import { TrendingUp, Wallet, Utensils } from 'lucide-react';
+import { TrendingUp, Wallet, Utensils, Flame } from 'lucide-react';
 import { formatBaht } from '../utils/calculator';
+import { formatStreakLabel } from '../utils/gamification';
 
-export default function MonthlyStatsCard({ stats }) {
+export default function MonthlyStatsCard({ stats, streakInfo }) {
   const hasActivity =
-    stats.totalSpent > 0 || stats.totalTopUp > 0 || stats.treatsCompleted > 0 || stats.checkInDays > 0;
+    stats.totalSpent > 0 ||
+    stats.totalTopUp > 0 ||
+    stats.treatsCompleted > 0 ||
+    stats.checkInDays > 0;
 
   if (!hasActivity) return null;
 
   const isPositiveSaved = stats.netSaved >= 0;
+  const { currentStreak, last7Days } = streakInfo;
 
   return (
     <section className="card stats-card" aria-label="สรุปผลงานรอบนี้">
@@ -27,7 +32,7 @@ export default function MonthlyStatsCard({ stats }) {
 
         <div className="stat-tile">
           <div className="stat-label">
-            <Wallet size={13} color="#685f58" />
+            <Wallet size={13} color="var(--text-secondary)" />
             <span>ใช้จ่ายไปแล้ว</span>
           </div>
           <div className="stat-value num">{formatBaht(stats.totalSpent)} ฿</div>
@@ -43,6 +48,36 @@ export default function MonthlyStatsCard({ stats }) {
           </div>
           <div className="stat-value num val-accent">{stats.treatsCompleted} มื้อ</div>
           <span className="stat-sub">ที่กินสำเร็จแล้ว</span>
+        </div>
+      </div>
+
+      {/* 7-Day Streak Strip */}
+      <div className="streak-strip">
+        <div className="streak-strip-top">
+          <span className="streak-title">
+            <Flame size={14} color={currentStreak > 0 ? '#e86f3a' : 'var(--text-muted)'} />
+            {formatStreakLabel(currentStreak)}
+          </span>
+          <span className="streak-legend">
+            <span className="legend-dot saved" /> เข้าเป้า
+            <span className="legend-dot over" /> เกินงบ
+            <span className="legend-dot treat" /> มื้อพิเศษ
+          </span>
+        </div>
+
+        <div className="streak-days-row" role="list" aria-label="สถิติ 7 วันล่าสุด">
+          {last7Days.map((day) => (
+            <div
+              key={day.iso}
+              role="listitem"
+              className={`streak-day-cell ${day.isToday ? 'is-today' : ''}`}
+              title={`${day.weekday} ที่ ${day.dayNum}`}
+            >
+              <span className="streak-weekday">{day.weekday}</span>
+              <span className={`streak-dot status-${day.status}`} />
+              <span className="streak-daynum num">{day.dayNum}</span>
+            </div>
+          ))}
         </div>
       </div>
     </section>

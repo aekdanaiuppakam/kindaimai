@@ -5,7 +5,7 @@ import React from 'react';
  * Pure layered vector SVG driven by CSS keyframe classes per mood:
  * 'happy' | 'mission' | 'tight' | 'sad' | 'broke' | 'celebrate'
  */
-export default function OrangeCatSvg({ mood = 'happy' }) {
+export default function OrangeCatSvg({ mood = 'happy', accessory = 'none', svgRef = null }) {
   const isSad = mood === 'sad';
   const isBroke = mood === 'broke';
   const isTight = mood === 'tight';
@@ -15,6 +15,8 @@ export default function OrangeCatSvg({ mood = 'happy' }) {
 
   return (
     <svg
+      ref={svgRef}
+      xmlns="http://www.w3.org/2000/svg"
       viewBox="0 0 180 164"
       className={`cat-svg mood-${mood}`}
       role="img"
@@ -318,6 +320,51 @@ export default function OrangeCatSvg({ mood = 'happy' }) {
           {/* Cute Pink Triangle Nose */}
           <path d="M86 85 L94 85 L90 89.5 Z" fill="#FB7185" />
 
+          {/* Accessory: Cool Sunglasses */}
+          {accessory === 'sunglasses' && (
+            <g className="cat-acc-glasses">
+              <rect x="56" y="70" width="28" height="15" rx="6" fill="#1C1917" stroke="#0F172A" strokeWidth="1.8" />
+              <rect x="96" y="70" width="28" height="15" rx="6" fill="#1C1917" stroke="#0F172A" strokeWidth="1.8" />
+              <path d="M84 76 L96 76" stroke="#1C1917" strokeWidth="2.6" strokeLinecap="round" />
+              <path d="M51 75 L56 76 M124 76 L129 75" stroke="#1C1917" strokeWidth="2.2" strokeLinecap="round" />
+              <path d="M61 74 L67 74 M101 74 L107 74" stroke="#FFFFFF" strokeWidth="2" strokeLinecap="round" opacity="0.65" />
+            </g>
+          )}
+
+          {/* Accessory: Chef Hat */}
+          {accessory === 'chef' && (
+            <g className="cat-acc-hat">
+              <path
+                d="M66 47 C58 43 59 29 70 28 C73 19 88 16 95 23 C105 18 119 26 114 38 C119 41 118 47 112 47 Z"
+                fill="#FFFFFF"
+                stroke="#D6CFC4"
+                strokeWidth="2.2"
+                strokeLinejoin="round"
+              />
+              <rect x="68" y="42" width="44" height="9" rx="3.5" fill="#FFFFFF" stroke="#D6CFC4" strokeWidth="2" />
+              <line x1="78" y1="30" x2="79" y2="41" stroke="#E7E0D6" strokeWidth="1.8" strokeLinecap="round" />
+              <line x1="90" y1="26" x2="90" y2="41" stroke="#E7E0D6" strokeWidth="1.8" strokeLinecap="round" />
+              <line x1="102" y1="30" x2="101" y2="41" stroke="#E7E0D6" strokeWidth="1.8" strokeLinecap="round" />
+            </g>
+          )}
+
+          {/* Accessory: Golden Crown */}
+          {accessory === 'crown' && (
+            <g className="cat-acc-crown">
+              <path
+                d="M67 48 L63 29 L78 38 L90 22 L102 38 L117 29 L113 48 Z"
+                fill="#FBBF24"
+                stroke="#B45309"
+                strokeWidth="2.2"
+                strokeLinejoin="round"
+              />
+              <rect x="67" y="44" width="46" height="6" rx="2.5" fill="#F59E0B" stroke="#B45309" strokeWidth="1.8" />
+              <circle cx="90" cy="39" r="3" fill="#EF4444" />
+              <circle cx="76" cy="41" r="2.2" fill="#10B981" />
+              <circle cx="104" cy="41" r="2.2" fill="#38BDF8" />
+            </g>
+          )}
+
           {/* Mouth per mood */}
           {isBroke ? (
             <ellipse cx="90" cy="96" rx="5.5" ry="4.5" fill="#991B1B" />
@@ -357,6 +404,15 @@ export default function OrangeCatSvg({ mood = 'happy' }) {
               strokeLinecap="round"
               fill="none"
             />
+          )}
+
+          {/* Accessory: Cute Red Bow at Neck */}
+          {accessory === 'bow' && (
+            <g className="cat-acc-bow">
+              <path d="M90 107 L75 100 L77 115 Z" fill="#EF4444" stroke="#991B1B" strokeWidth="1.8" strokeLinejoin="round" />
+              <path d="M90 107 L105 100 L103 115 Z" fill="#EF4444" stroke="#991B1B" strokeWidth="1.8" strokeLinejoin="round" />
+              <circle cx="90" cy="107.5" r="4.2" fill="#FCA5A5" stroke="#991B1B" strokeWidth="1.8" />
+            </g>
           )}
         </g>
 
