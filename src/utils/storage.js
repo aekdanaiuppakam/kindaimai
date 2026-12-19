@@ -25,7 +25,7 @@ export function createDefaultState(todayISO = getTodayISO()) {
       daysLeft: 30,
       survivalFloor: 60,
       targetEndDateISO: addDaysISO(todayISO, 30),
-      lastCheckedInDateISO: null
+      lastActiveDateISO: todayISO
     },
     treatDraft: { ...NO_TREAT_DRAFT },
     plannedTreats: [],
@@ -161,9 +161,11 @@ export function sanitizeAppState(parsed) {
   const defaults = createDefaultState();
   if (!parsed || typeof parsed !== 'object') return defaults;
   const daysLeft = toSafeDays(parsed?.budget?.daysLeft, defaults.budget.daysLeft);
-  const lastCheckedInDateISO = isValidISODate(parsed?.budget?.lastCheckedInDateISO)
-    ? parsed.budget.lastCheckedInDateISO
-    : null;
+  const lastActiveDateISO = isValidISODate(parsed?.budget?.lastActiveDateISO)
+    ? parsed.budget.lastActiveDateISO
+    : isValidISODate(parsed?.budget?.lastCheckedInDateISO)
+      ? parsed.budget.lastCheckedInDateISO
+      : null;
   const targetEndDateISO = isValidISODate(parsed?.budget?.targetEndDateISO)
     ? parsed.budget.targetEndDateISO
     : null;
@@ -180,7 +182,7 @@ export function sanitizeAppState(parsed) {
         defaults.budget.survivalFloor
       ),
       targetEndDateISO,
-      lastCheckedInDateISO
+      lastActiveDateISO
     },
     treatDraft: sanitizeTreatDraft(parsed?.treatDraft),
     plannedTreats: sanitizePlannedTreats(parsed?.plannedTreats),

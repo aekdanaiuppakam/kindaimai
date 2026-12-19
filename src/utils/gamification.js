@@ -47,27 +47,32 @@ export const CAT_ACCESSORIES = [
 export function computeStreakAndCalendar(dailyLogs = [], todayISO = getTodayISO()) {
   const logs = Array.isArray(dailyLogs) ? dailyLogs : [];
 
-  // Group logs by date ISO
+  // Group meal-by-meal logs by date ISO
   const dayMap = new Map();
   for (const log of logs) {
     const dateISO = isValidISODate(log.loggedDateISO) ? log.loggedDateISO : null;
     if (!dateISO || log.isTopUp) continue;
     const entry = dayMap.get(dateISO) || {
       hasRegularCheckIn: false,
-      withinBudget: true,
+      totalSpent: 0,
+      expectedDaily: 0,
       hasTreat: false
     };
     if (log.isTreat) {
       entry.hasTreat = true;
-    } else if (log.deductDay) {
+    } else {
       entry.hasRegularCheckIn = true;
-      const expected = Number.isFinite(log.expectedDaily) ? log.expectedDaily : 0;
-      const spent = Number.isFinite(log.amount) ? log.amount : 0;
-      if (spent > expected) {
-        entry.withinBudget = false;
+      entry.totalSpent += Number.isFinite(log.amount) ? log.amount : 0;
+      if (Number.isFinite(log.expectedDaily) && log.expectedDaily > 0) {
+        entry.expectedDaily = Math.max(entry.expectedDaily, log.expectedDaily);
       }
     }
     dayMap.set(dateISO, entry);
+  }
+
+  for (const [, entry] of dayMap.entries()) {
+    entry.withinBudget =
+      entry.expectedDaily > 0 ? entry.totalSpent <= entry.expectedDaily : true;
   }
 
   // Build 7-day history strip (oldest -> today)

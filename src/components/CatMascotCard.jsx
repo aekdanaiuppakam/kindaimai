@@ -6,10 +6,11 @@ import {
   AlertTriangle,
   Shirt,
   Camera,
-  Flame
+  Flame,
+  Plus
 } from 'lucide-react';
 import OrangeCatSvg from './OrangeCatSvg.jsx';
-import { formatBaht } from '../utils/calculator';
+import { formatBaht, formatBahtFloor } from '../utils/calculator';
 
 export default function CatMascotCard({
   mascot,
@@ -25,6 +26,7 @@ export default function CatMascotCard({
   onTogglePreferActual,
   onOpenWardrobe,
   onOpenShareCard,
+  onQuickLog,
   onPetCat
 }) {
   const {
@@ -121,20 +123,45 @@ export default function CatMascotCard({
       <div className="mascot-hero-grid">
         <div className="mascot-hero-left">
           <div className={`mascot-hero-amount num mood-${mood}`}>
-            {formatBaht(dailyAmount)}
-            <span>฿/วัน</span>
+            {!isPreview && activePlan.spentToday > 0 ? (
+              <>
+                {activePlan.todayRemaining < 0 ? '-' : ''}
+                {formatBaht(Math.abs(activePlan.todayRemaining))}
+                <span>฿ เหลือวันนี้</span>
+              </>
+            ) : (
+              <>
+                {formatBahtFloor(dailyAmount)}
+                <span>฿/วัน</span>
+              </>
+            )}
           </div>
+
+          {!isPreview && activePlan.spentToday > 0 && (
+            <div className="hero-today-bar-wrap">
+              <div className="hero-today-bar-meta num">
+                <span>ใช้ไป {formatBaht(activePlan.spentToday)} ฿</span>
+                <span>จากงบวันนี้ {formatBahtFloor(activePlan.todaySafeBudget)} ฿</span>
+              </div>
+              <div className="today-meter-track">
+                <div
+                  className={`today-meter-fill ${activePlan.todayRemaining < 0 ? 'over' : ''}`}
+                  style={{ width: `${activePlan.todayProgressPercent}%` }}
+                />
+              </div>
+            </div>
+          )}
 
           {showActualMissionSplit ? (
             <div className="mascot-split-pills">
               <span className="split-pill mission num">
-                {firstSeg.days} วันนี้ {formatBaht(firstSeg.dailyBudget)}฿
+                {firstSeg.days} วันนี้ {formatBahtFloor(firstSeg.dailySafe)}฿
               </span>
               {normalSeg && (
                 <>
                   <ArrowRight size={12} color="var(--text-muted)" />
                   <span className="split-pill normal num">
-                    อีก {normalSeg.days} วัน {formatBaht(normalSeg.dailyBudget)}฿
+                    อีก {normalSeg.days} วัน {formatBahtFloor(normalSeg.dailySafe)}฿
                   </span>
                 </>
               )}
@@ -147,7 +174,7 @@ export default function CatMascotCard({
                   ? activePlan.spreadTotal > 0
                     ? `หักมื้อพิเศษถัวเฉลี่ย ${formatBaht(activePlan.spreadTotal)} ฿ แล้ว`
                     : `เก็บเงินให้มื้อพิเศษครบแล้ว (${formatBaht(activePlan.totalCost)} ฿)`
-                  : `จาก ${formatBaht(budget.remainingBudget)} ฿ หาร ${budget.daysLeft} วันที่เหลือ`}
+                  : `เงินคงเหลือ ${formatBaht(budget.remainingBudget)} ฿ • เหลืออีก ${budget.daysLeft} วัน`}
             </p>
           )}
         </div>
@@ -193,7 +220,19 @@ export default function CatMascotCard({
         </div>
       </div>
 
-      {/* Subtle Mascot Utility Bar: Wardrobe & Share Story Card */}
+      {/* Quick Log CTA + Utility Bar */}
+      {onQuickLog && (
+        <button
+          type="button"
+          className="primary-btn"
+          style={{ width: '100%', marginTop: 12 }}
+          onClick={onQuickLog}
+        >
+          <Plus size={16} />
+          บันทึกรายจ่ายมื้อนี้
+        </button>
+      )}
+
       <div className="mascot-action-bar">
         <button
           type="button"

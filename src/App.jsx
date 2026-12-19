@@ -2,8 +2,9 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   RotateCcw,
   Home,
+  PlusCircle,
   Sparkles,
-  SlidersHorizontal,
+  BarChart3,
   LogIn,
   LogOut,
   Cloud,
@@ -23,6 +24,7 @@ import MonthlyStatsCard from './components/MonthlyStatsCard.jsx';
 import TreatSimulator from './components/TreatSimulator.jsx';
 import PlannedTreatsPanel from './components/PlannedTreatsPanel.jsx';
 import DailyCheckInPanel from './components/DailyCheckInPanel.jsx';
+import ExpenseHistoryPanel from './components/ExpenseHistoryPanel.jsx';
 import AuthModal from './components/AuthModal.jsx';
 import ConfirmResetModal from './components/ConfirmResetModal.jsx';
 import WardrobeModal from './components/WardrobeModal.jsx';
@@ -32,13 +34,13 @@ import ConfettiBurst from './components/ConfettiBurst.jsx';
 import {
   simulateTreat,
   computeActivePlan,
-  allocateDailyProgress,
+  computeSpentOnDate,
   syncStateWithCalendar,
   computeMonthlyStats,
   addDaysISO,
   getTodayISO,
-  isValidISODate,
-  formatBaht
+  formatBaht,
+  formatBahtFloor
 } from './utils/calculator.js';
 import { resolveMascotState, PET_LINES } from './utils/mascot.js';
 import { computeStreakAndCalendar, getUnlockedAccessories } from './utils/gamification.js';
@@ -81,12 +83,13 @@ export default function App() {
   const [appState, setAppState] = useState(() => initialSyncRef.current.state);
   const [theme, setTheme] = useState(() => loadThemePreference());
   const [soundEnabled, setSoundEnabled] = useState(() => loadSoundPreference());
+  const [activeTab, setActiveTab] = useState('home'); // 'home' | 'log' | 'simulate' | 'stats'
   const [resetToken, setResetToken] = useState(0);
+  const [historyEditToken, setHistoryEditToken] = useState(0);
   const [lockMode, setLockMode] = useState('countdown');
   const [lockNotice, setLockNotice] = useState(null);
   const [preferActualMascot, setPreferActualMascot] = useState(false);
   const [catReaction, setCatReaction] = useState(null);
-  const [mobileTab, setMobileTab] = useState('home'); // 'home' | 'simulate' | 'settings'
   const [authModalOpen, setAuthModalOpen] = useState(false);
   const [resetModalOpen, setResetModalOpen] = useState(false);
   const [wardrobeOpen, setWardrobeOpen] = useState(false);
@@ -94,7 +97,7 @@ export default function App() {
   const [howToOpen, setHowToOpen] = useState(false);
   const [confettiId, setConfettiId] = useState(0);
   const [authUser, setAuthUser] = useState(null);
-  const [syncStatus, setSyncStatus] = useState('local'); // 'local' | 'loading' | 'saving' | 'synced' | 'error'
+  const [syncStatus, setSyncStatus] = useState('local');
   const [toastMsg, setToastMsg] = useState(null);
 
   const reactionTimerRef = useRef(null);
@@ -127,10 +130,8 @@ export default function App() {
     }, 2400);
   };
 
-  const triggerReaction = (reactionPayload, durationMs = 3600) => {
-    if (reactionTimerRef.current) {
-      clearTimeout(reactionTimerRef.current);
-    }
+  const triggerReaction = (reactionPayload, durationMs = 3400) => {
+    if (reactionTimerRef.current) clearTimeout(reactionTimerRef.current);
     setCatReaction(reactionPayload);
     reactionTimerRef.current = setTimeout(() => {
       setCatReaction(null);
@@ -138,7 +139,6 @@ export default function App() {
     }, durationMs);
   };
 
-  // Sync Warm Dark Mode attribute & mobile browser theme-color
   useEffect(() => {
     document.documentElement.dataset.theme = theme;
     saveThemePreference(theme);
@@ -167,7 +167,6 @@ export default function App() {
     };
   }, []);
 
-  // Always keep local cache updated
   useEffect(() => {
     saveAppState(appState);
   }, [appState]);
@@ -186,9 +185,7 @@ export default function App() {
       if (!active) return;
       const nextUser = session?.user ?? null;
       setAuthUser(nextUser);
-      if (nextUser) {
-        setAuthModalOpen(false);
-      }
+      if (nextUser) setAuthModalOpen(false);
     });
 
     return () => {
@@ -232,9 +229,7 @@ export default function App() {
         }
       })
       .catch(() => {
-        if (!cancelled) {
-          setSyncStatus('error');
-        }
+        if (!cancelled) setSyncStatus('error');
       });
 
     return () => {
@@ -242,7 +237,7 @@ export default function App() {
     };
   }, [authUser?.id]);
 
-  // Debounced auto-save to Supabase whenever appState updates while logged in
+  // Debounced auto-save to Supabase
   useEffect(() => {
     if (!supabase || !authUser?.id) return undefined;
     if (cloudHydratedUserIdRef.current !== authUser.id) return undefined;
@@ -252,9 +247,7 @@ export default function App() {
       return undefined;
     }
 
-    if (cloudSaveTimerRef.current) {
-      clearTimeout(cloudSaveTimerRef.current);
-    }
+    if (cloudSaveTimerRef.current) clearTimeout(cloudSaveTimerRef.current);
 
     setSyncStatus('saving');
     const userId = authUser.id;
@@ -263,23 +256,22 @@ export default function App() {
     cloudSaveTimerRef.current = setTimeout(() => {
       upsertCloudState(userId, payload)
         .then(() => {
-          if (cloudHydratedUserIdRef.current === userId) {
-            setSyncStatus('synced');
-          }
+          if (cloudHydratedUserIdRef.current === userId) setSyncStatus('synced');
         })
         .catch(() => {
-          if (cloudHydratedUserIdRef.current === userId) {
-            setSyncStatus('error');
-          }
+          if (cloudHydratedUserIdRef.current === userId) setSyncStatus('error');
         });
     }, 650);
 
     return () => {
-      if (cloudSaveTimerRef.current) {
-        clearTimeout(cloudSaveTimerRef.current);
-      }
+      if (cloudSaveTimerRef.current) clearTimeout(cloudSaveTimerRef.current);
     };
   }, [appState, authUser?.id]);
+
+  const spentToday = useMemo(
+    () => computeSpentOnDate(appState.dailyLogs, getTodayISO()),
+    [appState.dailyLogs]
+  );
 
   const activePlan = useMemo(
     () =>
@@ -287,9 +279,10 @@ export default function App() {
         remainingBudget: appState.budget.remainingBudget,
         daysLeft: appState.budget.daysLeft,
         survivalFloor: appState.budget.survivalFloor,
-        plannedTreats: appState.plannedTreats
+        plannedTreats: appState.plannedTreats,
+        spentToday
       }),
-    [appState.budget, appState.plannedTreats]
+    [appState.budget, appState.plannedTreats, spentToday]
   );
 
   const monthlyStats = useMemo(
@@ -369,9 +362,18 @@ export default function App() {
         lockMode,
         budget: appState.budget,
         reaction: catReaction,
-        preferActual: preferActualMascot
+        preferActual: activeTab === 'simulate' ? preferActualMascot : true
       }),
-    [activePlan, simulation, appState.treatDraft, lockMode, appState.budget, catReaction, preferActualMascot]
+    [
+      activePlan,
+      simulation,
+      appState.treatDraft,
+      lockMode,
+      appState.budget,
+      catReaction,
+      activeTab,
+      preferActualMascot
+    ]
   );
 
   const handleToggleTheme = () => {
@@ -405,7 +407,7 @@ export default function App() {
         replaceDayMeal: false
       }
     }));
-    setMobileTab('simulate');
+    setActiveTab('simulate');
     showToast('ลองเลื่อนแถบราคาหรือจำนวนวันดูอารมณ์น้องส้มได้เลย! 🍲');
   };
 
@@ -441,14 +443,6 @@ export default function App() {
       setPreferActualMascot(false);
       setResetToken((prev) => prev + 1);
       showToast('ออกจากระบบและเคลียร์ข้อมูลค้างในเครื่องแล้ว');
-      triggerReaction(
-        {
-          mood: 'happy',
-          speech: 'ออกจากระบบเรียบร้อยแล้ว กลับมาใช้โหมดส่วนตัวในเครื่องนะเหมียว!',
-          sourceLabel: 'ออกจากระบบแล้ว'
-        },
-        2800
-      );
     } catch {
       showToast('ไม่สามารถออกจากระบบได้ ลองใหม่อีกครั้งนะ');
     }
@@ -470,7 +464,6 @@ export default function App() {
       if (navigator?.clipboard?.writeText) {
         await navigator.clipboard.writeText(shareUrl);
         showToast('คัดลอกลิงก์เว็บแล้ว ส่งให้เพื่อนลองเล่นได้เลย!');
-        return;
       }
     } catch {
       // User dismissed share sheet
@@ -503,9 +496,7 @@ export default function App() {
   const handleChangeTreatDraft = (nextDraft) => {
     setLockNotice(null);
     setCatReaction(null);
-    if (nextDraft.cost > 0) {
-      setPreferActualMascot(false);
-    }
+    if (nextDraft.cost > 0) setPreferActualMascot(false);
     setAppState((prev) => ({
       ...prev,
       treatDraft: nextDraft
@@ -526,7 +517,6 @@ export default function App() {
 
     playSound('pop', soundEnabled);
     const todayISO = getTodayISO();
-    const checkedInToday = appState.budget.lastCheckedInDateISO === todayISO;
     const treatName = appState.treatDraft.name.trim() || 'มื้อพิเศษ';
     const treatCost = Number(appState.treatDraft.cost);
     const chosenMode = lockMode === 'spread' ? 'spread' : 'countdown';
@@ -543,7 +533,7 @@ export default function App() {
       mode: chosenMode,
       savePerDay: chosenMode === 'countdown' ? simulation.countdown.savePerDay : 0,
       targetDateLabel: simulation.countdown.targetDateLabel,
-      targetDateISO: addDaysISO(todayISO, savingDays + (checkedInToday ? 1 : 0)),
+      targetDateISO: addDaysISO(todayISO, savingDays),
       replaceDayMeal: simulation.effectiveReplace
     };
 
@@ -552,7 +542,8 @@ export default function App() {
       remainingBudget: appState.budget.remainingBudget,
       daysLeft: appState.budget.daysLeft,
       survivalFloor: appState.budget.survivalFloor,
-      plannedTreats: nextTreats
+      plannedTreats: nextTreats,
+      spentToday
     });
 
     setAppState((prev) => ({
@@ -566,15 +557,15 @@ export default function App() {
       const firstSeg = nextPlan.segments[0];
       const normalSeg = nextPlan.segments.find((s) => s.type === 'normal');
       const afterText = normalSeg
-        ? ` หลังจากนั้นอีก ${normalSeg.days} วันกลับมา ${formatBaht(normalSeg.dailyBudget)} ฿/วัน`
+        ? ` หลังจากนั้นอีก ${normalSeg.days} วันกลับมา ${formatBahtFloor(normalSeg.dailySafe)} ฿/วัน`
         : '';
       setLockNotice(
-        `ล็อกเป้าภารกิจ "${treatName}" (${formatBaht(treatCost)} ฿) แล้ว — เหลือ ${formatBaht(firstSeg.dailyBudget)} ฿/วัน เป็นเวลา ${firstSeg.days} วัน${afterText}`
+        `ล็อกเป้าภารกิจ "${treatName}" (${formatBaht(treatCost)} ฿) แล้ว — เหลือ ${formatBahtFloor(firstSeg.dailySafe)} ฿/วัน เป็นเวลา ${firstSeg.days} วัน${afterText}`
       );
       showToast(`ตั้งเป้าภารกิจ "${treatName}" เรียบร้อย!`);
     } else {
       setLockNotice(
-        `ล็อก "${treatName}" (${formatBaht(treatCost)} ฿) แบบถัวเฉลี่ยทั้งเดือนแล้ว — เหลือเฉลี่ย ${formatBaht(nextPlan.normalDailyBudget)} ฿/วัน`
+        `ล็อก "${treatName}" (${formatBaht(treatCost)} ฿) แบบถัวเฉลี่ยทั้งเดือนแล้ว — เหลือเฉลี่ย ${formatBahtFloor(nextPlan.normalDailySafe)} ฿/วัน`
       );
       showToast(`ล็อก "${treatName}" แบบถัวทั้งเดือนแล้ว!`);
     }
@@ -599,10 +590,7 @@ export default function App() {
           remainingSavingDays: nextRemainingDays,
           targetDateISO:
             nextMode === 'countdown'
-              ? addDaysISO(
-                  todayISO,
-                  nextRemainingDays + (prev.budget.lastCheckedInDateISO === todayISO ? 1 : 0)
-                )
+              ? addDaysISO(todayISO, nextRemainingDays)
               : item.targetDateISO
         };
       })
@@ -657,43 +645,24 @@ export default function App() {
       const target = prev.plannedTreats.find((item) => item.id === id);
       if (!target) return prev;
 
+      const prevSpentToday = computeSpentOnDate(prev.dailyLogs, todayISO);
       const prevPlan = computeActivePlan({
         remainingBudget: prev.budget.remainingBudget,
         daysLeft: prev.budget.daysLeft,
         survivalFloor: prev.budget.survivalFloor,
-        plannedTreats: prev.plannedTreats
+        plannedTreats: prev.plannedTreats,
+        spentToday: prevSpentToday
       });
 
       const nextRemaining = Math.max(0, prev.budget.remainingBudget - target.cost);
       const actualAmountDeducted = prev.budget.remainingBudget - nextRemaining;
-
-      const wantsDeductDay = Boolean(target.replaceDayMeal);
-      const nextDaysLeft = wantsDeductDay
-        ? Math.max(1, prev.budget.daysLeft - 1)
-        : prev.budget.daysLeft;
-      const actualDaysDeducted = prev.budget.daysLeft - nextDaysLeft;
-
-      let nextEndDateISO = prev.budget.targetEndDateISO;
-      let nextLastCheckedIn = prev.budget.lastCheckedInDateISO;
-      let shiftedEndDateBy = 0;
-
-      if (actualDaysDeducted > 0) {
-        if (prev.budget.lastCheckedInDateISO !== todayISO) {
-          nextLastCheckedIn = todayISO;
-        } else if (isValidISODate(nextEndDateISO)) {
-          nextEndDateISO = addDaysISO(nextEndDateISO, -actualDaysDeducted);
-          shiftedEndDateBy = -actualDaysDeducted;
-        }
-      }
 
       return {
         ...prev,
         budget: {
           ...prev.budget,
           remainingBudget: nextRemaining,
-          daysLeft: nextDaysLeft,
-          targetEndDateISO: nextEndDateISO,
-          lastCheckedInDateISO: nextLastCheckedIn
+          lastActiveDateISO: todayISO
         },
         plannedTreats: prev.plannedTreats.filter((item) => item.id !== id),
         dailyLogs: [
@@ -701,15 +670,13 @@ export default function App() {
             id: createId('log'),
             amount: target.cost,
             actualAmountDeducted,
-            actualDaysDeducted,
-            shiftedEndDateBy,
-            prevLastCheckedInDateISO: prev.budget.lastCheckedInDateISO || null,
+            actualDaysDeducted: 0,
             loggedDateISO: todayISO,
             note: `${target.emoji} ${target.name} (มื้อพิเศษ)`,
-            deductDay: wantsDeductDay,
+            deductDay: false,
             isTreat: true,
             isTopUp: false,
-            expectedDaily: Math.round(prevPlan.normalDailyBudget),
+            expectedDaily: prevPlan.normalDailySafe,
             savedForTreat: 0,
             treatProgressDeltas: [],
             timeLabel
@@ -742,7 +709,8 @@ export default function App() {
       ...prev,
       budget: {
         ...prev.budget,
-        remainingBudget: prev.budget.remainingBudget + safeAmount
+        remainingBudget: prev.budget.remainingBudget + safeAmount,
+        lastActiveDateISO: todayISO
       },
       dailyLogs: [
         {
@@ -750,8 +718,6 @@ export default function App() {
           amount: safeAmount,
           actualAmountDeducted: 0,
           actualDaysDeducted: 0,
-          shiftedEndDateBy: 0,
-          prevLastCheckedInDateISO: prev.budget.lastCheckedInDateISO || null,
           loggedDateISO: todayISO,
           note,
           deductDay: false,
@@ -767,99 +733,45 @@ export default function App() {
     }));
   };
 
-  const handleLogExpense = ({ amount, note, deductDay, expectedDaily }) => {
+  // Meal-by-meal logging (NO manual day deduction — calendar rolls over automatically!)
+  const handleLogExpense = ({ amount, note, expectedDaily }) => {
     const timeLabel = formatNowLabel();
     const todayISO = getTodayISO();
+    const safeAmount = Math.max(0, Number.isFinite(amount) ? amount : 0);
+    if (safeAmount <= 0) return;
 
-    if (deductDay && amount <= expectedDaily) {
+    const nextRemainingToday = activePlan.todayRemaining - safeAmount;
+    if (nextRemainingToday >= 0) {
       playSound('ding', soundEnabled);
-      triggerReaction(
-        {
-          mood: 'celebrate',
-          speech: activePlan.hasActiveMission
-            ? 'เย้! เข้าเป้าภารกิจวันนี้แล้ว น้องส้มภูมิใจในตัวนายสุดๆ! 🎯'
-            : 'เก่งมากเหมียว! คุมงบอยู่หมัดแบบนี้ มีเงินกินของอร่อยแน่นอน!',
-          sourceLabel: 'เช็กอินสำเร็จ!',
-          thoughtEmoji: '✨',
-          thoughtText: 'เก่งมาก!'
-        },
-        3200
-      );
     } else {
       playSound('pop', soundEnabled);
     }
 
     setAppState((prev) => {
-      const safeAmount = Math.max(0, Number.isFinite(amount) ? amount : 0);
-      const prevPlan = computeActivePlan({
-        remainingBudget: prev.budget.remainingBudget,
-        daysLeft: prev.budget.daysLeft,
-        survivalFloor: prev.budget.survivalFloor,
-        plannedTreats: prev.plannedTreats
-      });
-
       const nextRemaining = Math.max(0, prev.budget.remainingBudget - safeAmount);
       const actualAmountDeducted = prev.budget.remainingBudget - nextRemaining;
-
-      const nextDaysLeft = deductDay
-        ? Math.max(1, prev.budget.daysLeft - 1)
-        : prev.budget.daysLeft;
-      const actualDaysDeducted = prev.budget.daysLeft - nextDaysLeft;
-
-      let nextEndDateISO = prev.budget.targetEndDateISO;
-      let nextLastCheckedIn = prev.budget.lastCheckedInDateISO;
-      let shiftedEndDateBy = 0;
-
-      if (actualDaysDeducted > 0) {
-        if (prev.budget.lastCheckedInDateISO !== todayISO) {
-          nextLastCheckedIn = todayISO;
-        } else if (isValidISODate(nextEndDateISO)) {
-          nextEndDateISO = addDaysISO(nextEndDateISO, -actualDaysDeducted);
-          shiftedEndDateBy = -actualDaysDeducted;
-        }
-      }
-
-      let nextTreats = prev.plannedTreats;
-      let treatProgressDeltas = [];
-      let savedForTreat = 0;
-
-      if (deductDay && prevPlan.activeMissions.length > 0) {
-        const progress = allocateDailyProgress({
-          plannedTreats: prev.plannedTreats,
-          activePlan: prevPlan,
-          spentAmount: safeAmount
-        });
-        nextTreats = progress.nextTreats;
-        treatProgressDeltas = progress.deltas;
-        savedForTreat = progress.totalSavedAdded;
-      }
 
       return {
         ...prev,
         budget: {
           ...prev.budget,
           remainingBudget: nextRemaining,
-          daysLeft: nextDaysLeft,
-          targetEndDateISO: nextEndDateISO,
-          lastCheckedInDateISO: nextLastCheckedIn
+          lastActiveDateISO: todayISO
         },
-        plannedTreats: nextTreats,
         dailyLogs: [
           {
             id: createId('log'),
             amount: safeAmount,
             actualAmountDeducted,
-            actualDaysDeducted,
-            shiftedEndDateBy,
-            prevLastCheckedInDateISO: prev.budget.lastCheckedInDateISO || null,
+            actualDaysDeducted: 0,
             loggedDateISO: todayISO,
             note,
-            deductDay,
+            deductDay: false,
             isTreat: false,
             isTopUp: false,
             expectedDaily,
-            savedForTreat,
-            treatProgressDeltas,
+            savedForTreat: 0,
+            treatProgressDeltas: [],
             timeLabel
           },
           ...prev.dailyLogs
@@ -868,7 +780,44 @@ export default function App() {
     });
   };
 
-  const handleUndoLog = (id) => {
+  const handleEditLog = (id, { amount: nextAmount, note: nextNote }) => {
+    const safeNext = Math.max(0, Number.isFinite(nextAmount) ? nextAmount : 0);
+    if (safeNext <= 0) return;
+
+    playSound('pop', soundEnabled);
+    setAppState((prev) => {
+      const target = prev.dailyLogs.find((item) => item.id === id);
+      if (!target) return prev;
+
+      const diff = safeNext - target.amount;
+      const nextRemaining = target.isTopUp
+        ? Math.max(0, prev.budget.remainingBudget + diff)
+        : Math.max(0, prev.budget.remainingBudget - diff);
+
+      return {
+        ...prev,
+        budget: {
+          ...prev.budget,
+          remainingBudget: nextRemaining
+        },
+        dailyLogs: prev.dailyLogs.map((item) =>
+          item.id === id
+            ? {
+                ...item,
+                amount: safeNext,
+                actualAmountDeducted: item.isTopUp ? 0 : safeNext,
+                note: nextNote
+              }
+            : item
+        )
+      };
+    });
+    setHistoryEditToken((prev) => prev + 1);
+    showToast('แก้ไขรายการและปรับยอดงบเรียบร้อยแล้ว');
+  };
+
+  const handleDeleteLog = (id) => {
+    playSound('pop', soundEnabled);
     setAppState((prev) => {
       const target = prev.dailyLogs.find((item) => item.id === id);
       if (!target) return prev;
@@ -889,61 +838,20 @@ export default function App() {
         : target.amount;
       const restoreDays = Number.isFinite(target.actualDaysDeducted)
         ? target.actualDaysDeducted
-        : target.deductDay
-          ? 1
-          : 0;
-
-      const deltaMap = new Map(
-        Array.isArray(target.treatProgressDeltas)
-          ? target.treatProgressDeltas.map((d) => [d.id, d])
-          : []
-      );
-
-      const nextTreats =
-        deltaMap.size > 0
-          ? prev.plannedTreats.map((item) => {
-              const delta = deltaMap.get(item.id);
-              if (!delta) return item;
-              const prevSaved = Number.isFinite(item.savedSoFar) ? item.savedSoFar : 0;
-              const prevDays = Number.isFinite(item.remainingSavingDays)
-                ? item.remainingSavingDays
-                : item.daysUntil;
-              return {
-                ...item,
-                savedSoFar: Math.max(0, prevSaved - delta.savedAdded),
-                remainingSavingDays: Math.min(365, prevDays + delta.daysDeducted)
-              };
-            })
-          : prev.plannedTreats;
-
-      let nextEndDateISO = prev.budget.targetEndDateISO;
-      if (target.shiftedEndDateBy && isValidISODate(nextEndDateISO)) {
-        nextEndDateISO = addDaysISO(nextEndDateISO, -target.shiftedEndDateBy);
-      }
-
-      let nextLastCheckedIn = prev.budget.lastCheckedInDateISO;
-      if (
-        restoreDays > 0 &&
-        !target.shiftedEndDateBy &&
-        target.loggedDateISO &&
-        prev.budget.lastCheckedInDateISO === target.loggedDateISO
-      ) {
-        nextLastCheckedIn = target.prevLastCheckedInDateISO || null;
-      }
+        : 0;
 
       return {
         ...prev,
         budget: {
           ...prev.budget,
           remainingBudget: prev.budget.remainingBudget + restoreAmount,
-          daysLeft: Math.min(365, Math.max(1, prev.budget.daysLeft + restoreDays)),
-          targetEndDateISO: nextEndDateISO,
-          lastCheckedInDateISO: nextLastCheckedIn
+          daysLeft: Math.min(365, Math.max(1, prev.budget.daysLeft + restoreDays))
         },
-        plannedTreats: nextTreats,
         dailyLogs: prev.dailyLogs.filter((item) => item.id !== id)
       };
     });
+    setHistoryEditToken((prev) => prev + 1);
+    showToast('ลบรายการและคืนยอดเรียบร้อยแล้ว');
   };
 
   const handleConfirmReset = () => {
@@ -971,9 +879,7 @@ export default function App() {
             </div>
             <div>
               <h1 className="brand-title">กินได้มั้ย?</h1>
-              <p className="brand-subtitle">
-                วางแผนค่ากิน &amp; มื้อพิเศษกับน้องส้ม
-              </p>
+              <p className="brand-subtitle">วางแผนค่ากิน &amp; มื้อพิเศษกับน้องส้ม</p>
             </div>
           </div>
 
@@ -1036,7 +942,7 @@ export default function App() {
                       ? 'ซิงก์ข้อมูลกับคลาวด์แล้ว'
                       : syncStatus === 'saving' || syncStatus === 'loading'
                         ? 'กำลังซิงก์ข้อมูล...'
-                        : 'ซิงก์ไม่สำเร็จ (ตรวจสอบ schema.sql ใน Supabase)'
+                        : 'ซิงก์ไม่สำเร็จ'
                   }
                 >
                   {syncStatus === 'saving' || syncStatus === 'loading' ? (
@@ -1086,104 +992,189 @@ export default function App() {
         </div>
       </header>
 
-      <main className={`main-container mobile-tab-${mobileTab}`}>
-        <div className="left-column">
-          <div className="panel-slot slot-home-hero">
-            <CatMascotCard
-              mascot={mascot}
-              budget={appState.budget}
-              activePlan={activePlan}
-              accessory={effectiveAccessory}
-              unlockedCount={unlockedCount}
-              totalAccessories={accessories.length}
-              currentStreak={streakInfo.currentStreak}
-              hasSimulatorTreat={simulation.hasTreat}
-              preferActual={preferActualMascot}
-              onTogglePreferActual={() => setPreferActualMascot((prev) => !prev)}
-              onOpenWardrobe={() => setWardrobeOpen(true)}
-              onOpenShareCard={() => setShareCardOpen(true)}
-              onPetCat={handlePetCat}
-            />
-          </div>
+      {/* Desktop 4-Tab Navigation Bar */}
+      <nav className="desktop-tab-bar" aria-label="เมนูหลัก">
+        <div className="desktop-tab-inner">
+          <button
+            type="button"
+            className={`desktop-tab-btn ${activeTab === 'home' ? 'active' : ''}`}
+            onClick={() => setActiveTab('home')}
+          >
+            <Home size={16} />
+            <span>หน้าหลัก</span>
+            {activePlan.hasActiveMission && <span className="tab-pill-dot" />}
+          </button>
 
-          <div className="panel-slot slot-stats">
-            <MonthlyStatsCard stats={monthlyStats} streakInfo={streakInfo} />
-          </div>
+          <button
+            type="button"
+            className={`desktop-tab-btn ${activeTab === 'log' ? 'active' : ''}`}
+            onClick={() => setActiveTab('log')}
+          >
+            <PlusCircle size={16} />
+            <span>บันทึกรายจ่าย</span>
+            {monthlyStats.mealsTodayCount > 0 && (
+              <span className="tab-pill-count num">{monthlyStats.mealsTodayCount}</span>
+            )}
+          </button>
 
-          <div className="panel-slot slot-settings">
-            <BudgetSetupCard
-              budget={appState.budget}
-              activePlan={activePlan}
-              resetToken={resetToken}
-              onChangeBudget={handleChangeBudget}
-            />
-          </div>
+          <button
+            type="button"
+            className={`desktop-tab-btn ${activeTab === 'simulate' ? 'active' : ''}`}
+            onClick={() => setActiveTab('simulate')}
+          >
+            <Sparkles size={16} />
+            <span>จำลองมื้อพิเศษ</span>
+            {appState.plannedTreats.length > 0 && (
+              <span className="tab-pill-count num">{appState.plannedTreats.length}</span>
+            )}
+          </button>
 
-          <div className="panel-slot slot-checkin">
-            <DailyCheckInPanel
-              activePlan={activePlan}
-              stats={monthlyStats}
-              dailyLogs={appState.dailyLogs}
-              resetToken={resetToken}
-              onLogExpense={handleLogExpense}
-              onTopUp={handleTopUp}
-              onUndoLog={handleUndoLog}
-            />
-          </div>
+          <button
+            type="button"
+            className={`desktop-tab-btn ${activeTab === 'stats' ? 'active' : ''}`}
+            onClick={() => setActiveTab('stats')}
+          >
+            <BarChart3 size={16} />
+            <span>สถิติ &amp; ตั้งค่างบ</span>
+          </button>
         </div>
+      </nav>
 
-        <div className="right-column">
-          <div className="mobile-sim-mascot">
-            <CatMascotCard
-              mascot={mascot}
-              budget={appState.budget}
-              activePlan={activePlan}
-              accessory={effectiveAccessory}
-              hasSimulatorTreat={simulation.hasTreat}
-              preferActual={preferActualMascot}
-              compact
-              onTogglePreferActual={() => setPreferActualMascot((prev) => !prev)}
-              onPetCat={handlePetCat}
-            />
-          </div>
+      {/* Tab Content Views */}
+      <main className="main-container main-tab-layout" key={activeTab}>
+        {activeTab === 'home' && (
+          <>
+            <div className="left-column">
+              <CatMascotCard
+                mascot={mascot}
+                budget={appState.budget}
+                activePlan={activePlan}
+                accessory={effectiveAccessory}
+                unlockedCount={unlockedCount}
+                totalAccessories={accessories.length}
+                currentStreak={streakInfo.currentStreak}
+                hasSimulatorTreat={false}
+                preferActual
+                onOpenWardrobe={() => setWardrobeOpen(true)}
+                onOpenShareCard={() => setShareCardOpen(true)}
+                onQuickLog={() => setActiveTab('log')}
+                onPetCat={handlePetCat}
+              />
+            </div>
 
-          <div className="panel-slot slot-mission">
-            <SpecialMissionCard
-              activePlan={activePlan}
-              daysLeft={appState.budget.daysLeft}
-              onEatTreat={handleEatTreat}
-              onSwitchToSpread={handleSwitchToSpread}
-              onRemoveTreat={handleRemoveTreat}
-            />
-          </div>
+            <div className="right-column">
+              <SpecialMissionCard
+                activePlan={activePlan}
+                daysLeft={appState.budget.daysLeft}
+                onEatTreat={handleEatTreat}
+                onSwitchToSpread={handleSwitchToSpread}
+                onRemoveTreat={handleRemoveTreat}
+              />
 
-          <div className="panel-slot slot-simulator">
-            <TreatSimulator
-              budget={appState.budget}
-              reservedTotal={activePlan.totalCost}
-              treatDraft={appState.treatDraft}
-              simulation={simulation}
-              lockMode={lockMode}
-              lockNotice={lockNotice}
-              resetToken={resetToken}
-              onChangeDraft={handleChangeTreatDraft}
-              onChangeLockMode={setLockMode}
-              onClearTreat={handleClearTreat}
-              onLockTreat={handleLockTreat}
-            />
-          </div>
+              <MonthlyStatsCard stats={monthlyStats} streakInfo={streakInfo} />
 
-          <div className="panel-slot slot-planned">
-            <PlannedTreatsPanel
-              plannedTreats={appState.plannedTreats}
-              remainingBudget={appState.budget.remainingBudget}
-              onEatTreat={handleEatTreat}
-              onRemoveTreat={handleRemoveTreat}
-              onToggleMode={handleToggleTreatMode}
-              onClearAll={handleClearAllTreats}
-            />
-          </div>
-        </div>
+              <BudgetSetupCard
+                budget={appState.budget}
+                activePlan={activePlan}
+                resetToken={resetToken}
+                onChangeBudget={handleChangeBudget}
+              />
+            </div>
+          </>
+        )}
+
+        {activeTab === 'log' && (
+          <>
+            <div className="left-column">
+              <DailyCheckInPanel
+                activePlan={activePlan}
+                resetToken={resetToken}
+                historyEditToken={historyEditToken}
+                onLogExpense={handleLogExpense}
+                onTopUp={handleTopUp}
+              />
+            </div>
+
+            <div className="right-column">
+              <ExpenseHistoryPanel
+                dailyLogs={appState.dailyLogs}
+                onEditLog={handleEditLog}
+                onDeleteLog={handleDeleteLog}
+              />
+            </div>
+          </>
+        )}
+
+        {activeTab === 'simulate' && (
+          <>
+            <div className="left-column">
+              <div className="sim-sticky-mascot">
+                <CatMascotCard
+                  mascot={mascot}
+                  budget={appState.budget}
+                  activePlan={activePlan}
+                  accessory={effectiveAccessory}
+                  hasSimulatorTreat={simulation.hasTreat}
+                  preferActual={preferActualMascot}
+                  compact
+                  onTogglePreferActual={() => setPreferActualMascot((prev) => !prev)}
+                  onPetCat={handlePetCat}
+                />
+              </div>
+
+              <PlannedTreatsPanel
+                plannedTreats={appState.plannedTreats}
+                remainingBudget={appState.budget.remainingBudget}
+                onEatTreat={handleEatTreat}
+                onRemoveTreat={handleRemoveTreat}
+                onToggleMode={handleToggleTreatMode}
+                onClearAll={handleClearAllTreats}
+              />
+            </div>
+
+            <div className="right-column">
+              <TreatSimulator
+                budget={appState.budget}
+                reservedTotal={activePlan.totalCost}
+                treatDraft={appState.treatDraft}
+                simulation={simulation}
+                lockMode={lockMode}
+                lockNotice={lockNotice}
+                resetToken={resetToken}
+                onChangeDraft={handleChangeTreatDraft}
+                onChangeLockMode={setLockMode}
+                onClearTreat={handleClearTreat}
+                onLockTreat={handleLockTreat}
+              />
+            </div>
+          </>
+        )}
+
+        {activeTab === 'stats' && (
+          <>
+            <div className="left-column">
+              <MonthlyStatsCard stats={monthlyStats} streakInfo={streakInfo} alwaysShow />
+            </div>
+
+            <div className="right-column">
+              <BudgetSetupCard
+                budget={appState.budget}
+                activePlan={activePlan}
+                resetToken={resetToken}
+                onChangeBudget={handleChangeBudget}
+              />
+
+              <PlannedTreatsPanel
+                plannedTreats={appState.plannedTreats}
+                remainingBudget={appState.budget.remainingBudget}
+                onEatTreat={handleEatTreat}
+                onRemoveTreat={handleRemoveTreat}
+                onToggleMode={handleToggleTreatMode}
+                onClearAll={handleClearAllTreats}
+              />
+            </div>
+          </>
+        )}
       </main>
 
       <footer className="app-footer">
@@ -1210,24 +1201,36 @@ export default function App() {
         </div>
       </footer>
 
-      {/* Mobile Floating Bottom Navigation */}
-      <nav className="mobile-bottom-nav" aria-label="เมนูหลักมือถือ">
+      {/* Mobile Floating 4-Tab Bottom Navigation */}
+      <nav className="mobile-bottom-nav nav-4-cols" aria-label="เมนูหลักมือถือ">
         <button
           type="button"
-          className={`mobile-nav-btn ${mobileTab === 'home' ? 'active' : ''}`}
-          onClick={() => setMobileTab('home')}
+          className={`mobile-nav-btn ${activeTab === 'home' ? 'active' : ''}`}
+          onClick={() => setActiveTab('home')}
         >
-          <Home size={19} />
+          <Home size={18} />
           <span>หน้าหลัก</span>
           {activePlan.hasActiveMission && <span className="nav-dot" aria-hidden="true" />}
         </button>
 
         <button
           type="button"
-          className={`mobile-nav-btn ${mobileTab === 'simulate' ? 'active' : ''}`}
-          onClick={() => setMobileTab('simulate')}
+          className={`mobile-nav-btn ${activeTab === 'log' ? 'active' : ''}`}
+          onClick={() => setActiveTab('log')}
         >
-          <Sparkles size={19} />
+          <PlusCircle size={18} />
+          <span>บันทึก</span>
+          {monthlyStats.mealsTodayCount > 0 && (
+            <span className="nav-count num">{monthlyStats.mealsTodayCount}</span>
+          )}
+        </button>
+
+        <button
+          type="button"
+          className={`mobile-nav-btn ${activeTab === 'simulate' ? 'active' : ''}`}
+          onClick={() => setActiveTab('simulate')}
+        >
+          <Sparkles size={18} />
           <span>จำลองมื้อ</span>
           {appState.plannedTreats.length > 0 && (
             <span className="nav-count num">{appState.plannedTreats.length}</span>
@@ -1236,11 +1239,11 @@ export default function App() {
 
         <button
           type="button"
-          className={`mobile-nav-btn ${mobileTab === 'settings' ? 'active' : ''}`}
-          onClick={() => setMobileTab('settings')}
+          className={`mobile-nav-btn ${activeTab === 'stats' ? 'active' : ''}`}
+          onClick={() => setActiveTab('stats')}
         >
-          <SlidersHorizontal size={19} />
-          <span>ตั้งค่างบ</span>
+          <BarChart3 size={18} />
+          <span>สถิติ</span>
         </button>
       </nav>
 

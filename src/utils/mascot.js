@@ -1,4 +1,4 @@
-import { formatBaht } from './calculator';
+import { formatBaht, formatBahtFloor } from './calculator.js';
 
 export const MOOD_META = {
   happy: {
@@ -6,55 +6,55 @@ export const MOOD_META = {
     label: 'แฮปปี้สุดๆ',
     emoji: '🤩',
     meterPercent: 95,
-    accent: '#059669'
+    accent: '#2a8565'
   },
   mission: {
     id: 'mission',
     label: 'โหมดสู้ภารกิจ!',
     emoji: '🔥',
     meterPercent: 80,
-    accent: '#ea580c'
+    accent: '#e86f3a'
   },
   tight: {
     id: 'tight',
     label: 'เริ่มตึงมือ...',
     emoji: '😅',
     meterPercent: 52,
-    accent: '#d97706'
+    accent: '#c87d16'
   },
   sad: {
     id: 'sad',
     label: 'ซึมแล้ว โหมดมาม่า',
     emoji: '🥺',
     meterPercent: 25,
-    accent: '#dc2626'
+    accent: '#d64550'
   },
   broke: {
     id: 'broke',
     label: 'วิญญาณหลุด...',
     emoji: '😵‍💫',
     meterPercent: 5,
-    accent: '#991b1b'
+    accent: '#b91c1c'
   },
   celebrate: {
     id: 'celebrate',
     label: 'เย้! เก่งมาก!',
     emoji: '🎉',
     meterPercent: 100,
-    accent: '#059669'
+    accent: '#2a8565'
   }
 };
 
 export const PET_LINES = [
   'เหมียว~ ขอบคุณที่ลูบหัวนะ! วันนี้คุมงบไปด้วยกัน!',
   'ครืดดด~ ลูบอีกสิ น้องส้มมีกำลังใจเก็บตังค์แล้ว!',
-  'เมี๊ยว! ถ้าวันนี้ประหยัดได้ เดี๋ยวน้องให้รางวัลเป็นหัวใจ!',
+  'เมี๊ยว! กินข้าวให้อิ่มแล้วค่อยๆ จดทีละมื้อไปด้วยกันนะ!',
   'แง้ว~ กินอิ่ม นอนหลับ เงินเหลือครบเดือนไปด้วยกันนะ!'
 ];
 
 /**
  * Resolves the animated mascot's mood, speech bubble, and goal bubble
- * strictly from current daily budget status (actual or live simulator preview).
+ * using safe floored daily budgets and live today spending progress.
  */
 export function resolveMascotState({
   activePlan,
@@ -65,7 +65,7 @@ export function resolveMascotState({
   reaction,
   preferActual = false
 }) {
-  // 1. Temporary event reaction (eating a treat, good check-in, petting)
+  // 1. Temporary event reaction
   if (reaction) {
     return {
       mood: reaction.mood || 'celebrate',
@@ -75,15 +75,15 @@ export function resolveMascotState({
       isPreview: false,
       thoughtEmoji: reaction.thoughtEmoji || null,
       thoughtText: reaction.thoughtText || null,
-      dailyAmount: activePlan.todayBudget
+      dailyAmount: activePlan.todaySafeBudget
     };
   }
 
-  // 2. Live Simulator Preview when the user is testing a special meal
+  // 2. Live Simulator Preview when testing a special meal
   const canPreview = simulation.hasTreat && !preferActual;
   if (canPreview) {
     const isSpread = lockMode === 'spread';
-    const previewDaily = isSpread ? simulation.spread.dailyBudget : simulation.countdown.dailyBudget;
+    const previewDaily = isSpread ? simulation.spread.dailySafe : simulation.countdown.dailySafe;
     const previewStatus = isSpread ? simulation.spread.status : simulation.countdown.status;
     const treatName = treatDraft.name.trim() || 'มื้อพิเศษ';
     const treatEmoji = treatDraft.emoji || '🍽️';
@@ -122,8 +122,10 @@ export function resolveMascotState({
     };
   }
 
-  // 3. Actual Current Daily Budget State
-  const daily = activePlan.todayBudget;
+  // 3. Actual Current Daily Budget + Today Meal Spending State
+  const daily = activePlan.todaySafeBudget;
+  const spentToday = activePlan.spentToday;
+  const todayRemaining = activePlan.todayRemaining;
   const status = activePlan.todayStatus;
   const primaryMission = activePlan.activeMissions[0] || activePlan.readyMissions[0] || null;
 
@@ -137,23 +139,33 @@ export function resolveMascotState({
     speech = activePlan.isOverReserved
       ? `ช่วยด้วยเหมียว! ยอดมื้อพิเศษที่ล็อกไว้เกินเงินที่เหลืออยู่ ${formatBaht(activePlan.overReservedAmount)} ฿ แล้ว!`
       : 'งบต่อวันหมดแล้วเหมียว... น้องนอนแผ่รอวันเงินเดือนออกเลยนะ 😵‍💫';
+  } else if (spentToday > 0 && todayRemaining < 0) {
+    // User overspent today's quota
+    mood = Math.abs(todayRemaining) >= daily * 0.5 ? 'sad' : 'tight';
+    speech = `วันนี้ใช้เกินงบไป ${formatBaht(Math.abs(todayRemaining))} ฿ แล้วนะเหมียว (ใช้ไป ${formatBaht(spentToday)} / ${formatBahtFloor(daily)} ฿) พรุ่งนี้ระบบจะเฉลี่ยคืนให้เอง!`;
   } else if (status.level === 'danger') {
     mood = 'sad';
     if (primaryMission && !primaryMission.isReady) {
       thoughtEmoji = primaryMission.emoji || '🍲';
       thoughtText = `อีก ${primaryMission.remainingSavingDays} วัน`;
-      speech = `งื้อ... ช่วงเก็บตังค์กิน${primaryMission.name} เหลือวันละ ${formatBaht(daily)} ฿ ซึมหน่อยแต่ฮึบไว้อีก ${primaryMission.remainingSavingDays} วันนะ!`;
+      speech = `งื้อ... ช่วงเก็บตังค์กิน${primaryMission.name} เหลือวันละ ${formatBahtFloor(daily)} ฿ ซึมหน่อยแต่ฮึบไว้อีก ${primaryMission.remainingSavingDays} วันนะ!`;
     } else {
-      speech = `ซึมเลยเหมียว... เหลือวันละ ${formatBaht(daily)} ฿ ต่ำกว่างบกันตาย (${formatBaht(budget.survivalFloor)} ฿) มาม่าต้มไข่ก็อร่อยนะ 🥺`;
+      speech = `ซึมเลยเหมียว... เหลือวันละ ${formatBahtFloor(daily)} ฿ ต่ำกว่างบกันตาย (${formatBaht(budget.survivalFloor)} ฿) กินข้าวให้อิ่มด้วยนะ 🥺`;
     }
   } else if (status.level === 'tight') {
     mood = 'tight';
     if (primaryMission && !primaryMission.isReady) {
       thoughtEmoji = primaryMission.emoji || '🍲';
       thoughtText = `อีก ${primaryMission.remainingSavingDays} วัน`;
-      speech = `เริ่มตึงมือนิดๆ เหลือวันละ ${formatBaht(daily)} ฿ อีก ${primaryMission.remainingSavingDays} วันก็ได้กิน${primaryMission.name}แล้ว สู้ๆ!`;
+      speech =
+        spentToday > 0
+          ? `วันนี้ใช้ไปแล้ว ${formatBaht(spentToday)} ฿ เหลืออีก ${formatBaht(todayRemaining)} ฿ สู้เพื่อ${primaryMission.name}!`
+          : `เริ่มตึงมือนิดๆ เหลือวันละ ${formatBahtFloor(daily)} ฿ อีก ${primaryMission.remainingSavingDays} วันก็ได้กิน${primaryMission.name}แล้ว!`;
     } else {
-      speech = `เหลือวันละ ${formatBaht(daily)} ฿ เริ่มตึงนิดนึงแล้วนะ ช่วงนี้งดของจุกจิกก่อนเหมียว!`;
+      speech =
+        spentToday > 0
+          ? `วันนี้ใช้ไปแล้ว ${formatBaht(spentToday)} ฿ เหลือใช้อีก ${formatBaht(todayRemaining)} ฿ นะเหมียว`
+          : `เหลือวันละ ${formatBahtFloor(daily)} ฿ เริ่มตึงนิดนึงแล้วนะ ช่วงนี้งดของจุกจิกก่อนเหมียว!`;
     }
   } else if (activePlan.hasReadyMission) {
     mood = 'celebrate';
@@ -165,17 +177,23 @@ export function resolveMascotState({
     mood = 'mission';
     thoughtEmoji = primaryMission.emoji || '🍲';
     thoughtText = `อีก ${primaryMission.remainingSavingDays} วัน`;
-    speech = `สู้ตาย! ช่วงภารกิจยังเหลือตั้ง ${formatBaht(daily)} ฿/วัน อีก ${primaryMission.remainingSavingDays} วันก็ได้กิน${primaryMission.name}แล้ว!`;
+    speech =
+      spentToday > 0
+        ? `วันนี้ใช้ไปแล้ว ${formatBaht(spentToday)} ฿ เหลือใช้อีก ${formatBaht(todayRemaining)} ฿ อีก ${primaryMission.remainingSavingDays} วันได้กิน${primaryMission.name}แล้ว!`
+        : `สู้ตาย! ช่วงภารกิจยังเหลือตั้ง ${formatBahtFloor(daily)} ฿/วัน อีก ${primaryMission.remainingSavingDays} วันก็ได้กิน${primaryMission.name}แล้ว!`;
   } else {
     mood = 'happy';
-    speech = `สบายๆ เหมียว! ตอนนี้มีงบตั้งวันละ ${formatBaht(daily)} ฿ อยากลองจำลองมื้อพิเศษสักมื้อมั้ย?`;
+    speech =
+      spentToday > 0
+        ? `วันนี้จดไปแล้ว ${formatBaht(spentToday)} ฿ ยังเหลือโควต้าวันนี้ตั้ง ${formatBaht(todayRemaining)} ฿ สบายๆ เหมียว!`
+        : `สบายๆ เหมียว! วันนี้มีงบใช้ได้ ${formatBahtFloor(daily)} ฿ กินอะไรแล้วแวะมาจดทีละมื้อได้เลย!`;
   }
 
   return {
     mood,
     meta: MOOD_META[mood],
     speech,
-    sourceLabel: activePlan.hasActiveMission ? 'งบวันนี้ (ช่วงภารกิจ)' : 'งบจริงตอนนี้',
+    sourceLabel: activePlan.hasActiveMission ? 'งบวันนี้ (ช่วงภารกิจ)' : 'งบวันนี้ (ปัดลงปลอดภัย)',
     isPreview: false,
     thoughtEmoji,
     thoughtText,

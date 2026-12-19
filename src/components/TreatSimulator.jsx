@@ -11,7 +11,7 @@ import {
   CheckCircle2,
   Check
 } from 'lucide-react';
-import { TREAT_PRESETS, formatBaht } from '../utils/calculator';
+import { TREAT_PRESETS, formatBaht, formatBahtCeil, formatBahtFloor } from '../utils/calculator';
 
 export default function TreatSimulator({
   budget,
@@ -410,7 +410,7 @@ export default function TreatSimulator({
                   className={`mode-big-num num ${simulation.countdown.status.level}`}
                   style={{ marginTop: 10 }}
                 >
-                  {formatBaht(simulation.countdown.dailyBudget)}
+                  {formatBahtFloor(simulation.countdown.dailySafe)}
                   <span className="mode-unit">฿ / วัน</span>
                 </div>
 
@@ -418,16 +418,16 @@ export default function TreatSimulator({
                   {simulation.effectiveReplace && budget.daysLeft === 1 ? (
                     <>
                       มื้อนี้กินแทนงบวันสุดท้ายทั้งหมด →{' '}
-                      {simulation.countdown.dailyBudget >= 0 ? (
-                        <>เหลือเงินทอนกลับ <strong className="num">{formatBaht(simulation.countdown.dailyBudget)} ฿</strong></>
+                      {simulation.countdown.dailySafe >= 0 ? (
+                        <>เหลือเงินทอนกลับ <strong className="num">{formatBahtFloor(simulation.countdown.dailySafe)} ฿</strong></>
                       ) : (
-                        <>เกินงบอยู่ <strong className="num">{formatBaht(Math.abs(simulation.countdown.dailyBudget))} ฿</strong></>
+                        <>เกินงบอยู่ <strong className="num">{formatBahtCeil(Math.abs(simulation.countdown.dailyBudget))} ฿</strong></>
                       )}
                     </>
                   ) : (
                     <>
                       ช่วง <strong>{simulation.countdown.savingDays} วันนี้</strong> หักเก็บวันละ{' '}
-                      <strong className="num">{formatBaht(simulation.countdown.savePerDay)} ฿</strong>{' '}
+                      <strong className="num">{formatBahtCeil(simulation.countdown.savePerDay)} ฿</strong>{' '}
                       เพื่อกิน{displayName}วันที่ {simulation.countdown.targetDateLabel}
                     </>
                   )}
@@ -437,7 +437,7 @@ export default function TreatSimulator({
               <div>
                 <div className="mode-meta">
                   {simulation.countdown.normalAfterDays > 0
-                    ? `หลังกินเสร็จ อีก ${simulation.countdown.normalAfterDays} วันกลับมาใช้วันละ ${formatBaht(simulation.countdown.normalDailyBudget)} ฿`
+                    ? `หลังกินเสร็จ อีก ${simulation.countdown.normalAfterDays} วันกลับมาใช้วันละ ${formatBahtFloor(simulation.countdown.normalDailySafe)} ฿`
                     : 'ครบกำหนดพอดีกับวันสุดท้ายของรอบงบนี้'}
                 </div>
 
@@ -519,7 +519,7 @@ export default function TreatSimulator({
                       className={`mode-big-num num ${simulation.spread.status.level}`}
                       style={{ marginTop: 10 }}
                     >
-                      {formatBaht(simulation.spread.dailyBudget)}
+                      {formatBahtFloor(simulation.spread.dailySafe)}
                       <span className="mode-unit">฿ / วัน</span>
                     </div>
 
@@ -527,14 +527,19 @@ export default function TreatSimulator({
                       {simulation.spread.extraPerDay > 0 ? (
                         <>
                           ถูกกว่างบต่อวันปกติ! เหลืองบเพิ่มวันละ{' '}
-                          <strong className="num">+{formatBaht(simulation.spread.extraPerDay)} ฿</strong>{' '}
+                          <strong className="num">+{formatBahtFloor(simulation.spread.extraPerDay)} ฿</strong>{' '}
                           ตลอด {simulation.spread.spreadDaysCount} วันที่เหลือ
                         </>
                       ) : (
                         <>
-                          กินได้เลยไม่ต้องรอ! เฉลี่ยลดงบลงแค่วันละ{' '}
-                          <strong className="num">{formatBaht(simulation.spread.diffPerDay)} ฿</strong>{' '}
+                          กินได้เลยไม่ต้องรอ! เฉลี่ยลดงบลงวันละ{' '}
+                          <strong className="num">{formatBahtCeil(simulation.spread.diffPerDay)} ฿</strong>{' '}
                           ตลอด {simulation.spread.spreadDaysCount} วันที่เหลือ
+                          {simulation.spread.hasFraction && (
+                            <span className="exact-rate-note num">
+                              {' '}(ค่าจริง ~{formatBaht(simulation.spread.dailyBudget, true)} ฿ • ปัดลงกันงบขาด)
+                            </span>
+                          )}
                         </>
                       )}
                     </p>
@@ -633,7 +638,7 @@ export default function TreatSimulator({
                     <div className="bar-floor-marker" style={{ left: `${floorPercent}%` }} />
                   )}
                 </div>
-                <span className="bar-val num">{formatBaht(simulation.baseDailyBudget)} ฿</span>
+                <span className="bar-val num">{formatBahtFloor(simulation.baseDailySafe)} ฿</span>
               </div>
 
               <div className="bar-row">
@@ -647,7 +652,7 @@ export default function TreatSimulator({
                     <div className="bar-floor-marker" style={{ left: `${floorPercent}%` }} />
                   )}
                 </div>
-                <span className="bar-val num">{formatBaht(simulation.countdown.dailyBudget)} ฿</span>
+                <span className="bar-val num">{formatBahtFloor(simulation.countdown.dailySafe)} ฿</span>
               </div>
 
               {!simulation.spread.noOtherDaysLeft && (
@@ -662,7 +667,7 @@ export default function TreatSimulator({
                       <div className="bar-floor-marker" style={{ left: `${floorPercent}%` }} />
                     )}
                   </div>
-                  <span className="bar-val num">{formatBaht(simulation.spread.dailyBudget)} ฿</span>
+                  <span className="bar-val num">{formatBahtFloor(simulation.spread.dailySafe)} ฿</span>
                 </div>
               )}
             </div>
@@ -672,24 +677,24 @@ export default function TreatSimulator({
 
       {/* Lock Treat CTA */}
       <div className="cta-row">
-        <div style={{ fontSize: '0.82rem', color: '#57534e' }}>
+        <div style={{ fontSize: '0.82rem', color: 'var(--text-secondary)' }}>
           {!simulation.hasTreat ? (
             <span>ตอนนี้คำนวณแบบไม่มีมื้อพิเศษ</span>
           ) : !simulation.canAffordAtAll ? (
-            <span style={{ color: '#dc2626', fontWeight: 600 }}>
-              ราคามื้อนี้เกินงบที่เหลืออยู่ ({formatBaht(simulation.availableBudget)} ฿)
+            <span style={{ color: 'var(--danger)', fontWeight: 600 }}>
+              ราคามื้อนี้เกินงบที่เหลืออยู่ ({formatBahtFloor(simulation.availableBudget)} ฿)
             </span>
           ) : isCountdownSelected ? (
             <span>
               จะแยกเป็นการ์ด <strong>เป้าภารกิจพิเศษ</strong>:{' '}
-              <strong className="num">{formatBaht(simulation.countdown.dailyBudget)} ฿/วัน</strong>{' '}
+              <strong className="num">{formatBahtFloor(simulation.countdown.dailySafe)} ฿/วัน</strong>{' '}
               ({simulation.countdown.savingDays} วัน) แล้วกลับมา{' '}
-              <strong className="num">{formatBaht(simulation.countdown.normalDailyBudget)} ฿/วัน</strong>
+              <strong className="num">{formatBahtFloor(simulation.countdown.normalDailySafe)} ฿/วัน</strong>
             </span>
           ) : (
             <span>
               จะล็อกแบบ <strong>ถัวทั้งเดือน</strong> เหลือเฉลี่ย{' '}
-              <strong className="num">{formatBaht(simulation.spread.dailyBudget)} ฿/วัน</strong>{' '}
+              <strong className="num">{formatBahtFloor(simulation.spread.dailySafe)} ฿/วัน</strong>{' '}
               ตลอดรอบนี้
             </span>
           )}
@@ -705,8 +710,8 @@ export default function TreatSimulator({
           {!simulation.hasTreat
             ? 'เลือกมื้อพิเศษเพื่อล็อกเข้าลิสต์'
             : isCountdownSelected
-              ? `ล็อกเป้าภารกิจ "${displayName}" (${formatBaht(simulation.countdown.dailyBudget)} ฿ • ${simulation.countdown.savingDays} วัน)`
-              : `ล็อก "${displayName}" ถัวทั้งเดือน (${formatBaht(simulation.spread.dailyBudget)} ฿/วัน)`}
+              ? `ล็อกเป้าภารกิจ "${displayName}" (${formatBahtFloor(simulation.countdown.dailySafe)} ฿ • ${simulation.countdown.savingDays} วัน)`
+              : `ล็อก "${displayName}" ถัวทั้งเดือน (${formatBahtFloor(simulation.spread.dailySafe)} ฿/วัน)`}
           {simulation.hasTreat && <ArrowRight size={16} />}
         </button>
       </div>

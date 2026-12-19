@@ -1,6 +1,8 @@
 /**
  * Core budget calculation engine for "กินได้มั้ย?" (KinDaiMai)
- * Kept pure and framework-agnostic so it can be shared with a backend later.
+ * Uses safe financial rounding:
+ *  - Daily spendable budgets are floored (Math.floor) so you never overshoot your balance.
+ *  - Daily saving targets are ceiled (Math.ceil) so you always meet your treat goal.
  */
 
 const EPS = 1e-6;
@@ -14,14 +16,36 @@ export const TREAT_PRESETS = [
   { id: 'chicken', emoji: '🍗', name: 'ไก่ทอดชุดใหญ่', price: 169 }
 ];
 
+/** Safe integer floor for spendable daily budgets (prevents overshooting total money). */
+export function floorBaht(amount) {
+  if (!Number.isFinite(amount)) return 0;
+  const floored = Math.floor(amount + EPS);
+  return Object.is(floored, -0) ? 0 : floored;
+}
+
+/** Safe integer ceil for required daily savings (prevents falling short of target). */
+export function ceilBaht(amount) {
+  if (!Number.isFinite(amount)) return 0;
+  const ceiled = Math.ceil(amount - EPS);
+  return Object.is(ceiled, -0) ? 0 : ceiled;
+}
+
 export function formatBaht(amount, showDecimals = false) {
   if (!Number.isFinite(amount)) return '0';
-  const rounded = showDecimals ? amount : Math.round(amount);
-  const normalized = Object.is(rounded, -0) ? 0 : rounded;
+  const val = showDecimals ? amount : Math.round(amount);
+  const normalized = Object.is(val, -0) ? 0 : val;
   return new Intl.NumberFormat('th-TH', {
     minimumFractionDigits: showDecimals ? 2 : 0,
     maximumFractionDigits: showDecimals ? 2 : 0
   }).format(normalized);
+}
+
+export function formatBahtFloor(amount) {
+  return formatBaht(floorBaht(amount), false);
+}
+
+export function formatBahtCeil(amount) {
+  return formatBaht(ceilBaht(amount), false);
 }
 
 export function addDaysFormatted(daysToAdd) {
@@ -33,9 +57,7 @@ export function addDaysFormatted(daysToAdd) {
   }).format(date);
 }
 
-/**
- * Returns local calendar date as YYYY-MM-DD (avoids UTC timezone shift in Thailand GMT+7).
- */
+/** Returns local calendar date as YYYY-MM-DD (GMT+7 safe). */
 export function getTodayISO() {
   const now = new Date();
   const y = now.getFullYear();
@@ -122,6 +144,20 @@ export function getRealityStatus(dailyAmount, survivalFloor) {
 }
 
 /**
+ * Sums all regular meal expenses logged on a specific calendar date (excludes top-ups and planned treats).
+ */
+export function computeSpentOnDate(dailyLogs = [], dateISO = getTodayISO()) {
+  if (!Array.isArray(dailyLogs)) return 0;
+  return dailyLogs.reduce((sum, log) => {
+    if (!log || log.isTopUp || log.isTreat) return sum;
+    if (log.loggedDateISO === dateISO) {
+      return sum + (Number.isFinite(log.amount) ? log.amount : 0);
+    }
+    return sum;
+  }, 0);
+}
+
+/**
  * Calculates all three planning modes for a potential treat.
  */
 export function simulateTreat({
@@ -139,13 +175,13 @@ export function simulateTreat({
   const isOverReserved = safeReserved > safeRemaining + EPS;
   const availableBudget = Math.max(0, safeRemaining - safeReserved);
   const baseDailyBudget = availableBudget / safeDays;
+  const baseDailySafe = floorBaht(baseDailyBudget);
 
   const safeTreatCost = Math.max(0, Number.isFinite(Number(treatCost)) ? Number(treatCost) : 0);
   const safeFloor = Math.max(0, Number.isFinite(Number(survivalFloor)) ? Number(survivalFloor) : 0);
   const hasTreat = safeTreatCost > 0;
   const effectiveReplace = hasTreat && Boolean(replaceDayMeal);
 
-  // If replacing the treat day's regular food budget, we only need the extra difference.
   const effectiveCost = effectiveReplace
     ? Math.max(0, safeTreatCost - baseDailyBudget)
     : safeTreatCost;
@@ -153,7 +189,7 @@ export function simulateTreat({
   const maxSavingWindow = effectiveReplace ? Math.max(1, safeDays - 1) : safeDays;
   const clampedDaysUntil = Math.min(Math.max(1, Math.floor(Number(daysUntilTreat) || 1)), maxSavingWindow);
 
-  // Mode 1: Countdown / Saving Mode
+  // Mode 1: Countdown / Mission Mode
   const canAffordAtAll = safeTreatCost <= availableBudget + EPS;
   let savePerDay;
   let countdownDaily;
@@ -164,7 +200,6 @@ export function simulateTreat({
     countdownDaily = baseDailyBudget;
     countdownAfterDays = safeDays;
   } else if (effectiveReplace && safeDays === 1) {
-    // Only 1 day left and this meal replaces that entire day: leftover is available - treatCost.
     savePerDay = effectiveCost;
     countdownDaily = availableBudget - safeTreatCost;
     countdownAfterDays = 0;
@@ -174,6 +209,7 @@ export function simulateTreat({
     countdownAfterDays = Math.max(0, safeDays - clampedDaysUntil - (effectiveReplace ? 1 : 0));
   }
 
+  const countdownSafe = floorBaht(countdownDaily);
   const countdownStatus = !canAffordAtAll
     ? {
         level: 'impossible',
@@ -181,7 +217,7 @@ export function simulateTreat({
         hint: 'ราคามื้อพิเศษสูงกว่าเงินที่เหลือใช้ได้ในรอบนี้',
         badgeText: 'เกินงบ'
       }
-    : getRealityStatus(countdownDaily, safeFloor);
+    : getRealityStatus(countdownSafe, safeFloor);
 
   // Mode 2: Spread Across Cycle Mode
   let spreadDaily;
@@ -192,7 +228,7 @@ export function simulateTreat({
   if (!hasTreat) {
     spreadDaysCount = safeDays;
     spreadDaily = baseDailyBudget;
-    spreadStatus = getRealityStatus(spreadDaily, safeFloor);
+    spreadStatus = getRealityStatus(floorBaht(spreadDaily), safeFloor);
   } else if (effectiveReplace && safeDays === 1) {
     noOtherDaysLeft = true;
     spreadDaysCount = 0;
@@ -209,23 +245,25 @@ export function simulateTreat({
           label: 'พอดีวันสุดท้าย',
           hint:
             spreadDaily > EPS
-              ? `กินได้วันนี้เลย เหลือเงินทอนกลับ ${formatBaht(spreadDaily)} ฿`
+              ? `กินได้วันนี้เลย เหลือเงินทอนกลับ ${formatBahtFloor(spreadDaily)} ฿`
               : 'ใช้ครบงบวันสุดท้ายพอดีเป๊ะ!',
           badgeText: 'กินได้เลย'
         };
   } else if (effectiveReplace && safeDays > 1) {
     spreadDaysCount = safeDays - 1;
     spreadDaily = (availableBudget - safeTreatCost) / spreadDaysCount;
-    spreadStatus = getRealityStatus(spreadDaily, safeFloor);
+    spreadStatus = getRealityStatus(floorBaht(spreadDaily), safeFloor);
   } else {
     spreadDaysCount = safeDays;
     spreadDaily = (availableBudget - safeTreatCost) / spreadDaysCount;
-    spreadStatus = getRealityStatus(spreadDaily, safeFloor);
+    spreadStatus = getRealityStatus(floorBaht(spreadDaily), safeFloor);
   }
 
+  const spreadSafe = floorBaht(spreadDaily);
   const spreadDiffPerDay = baseDailyBudget - spreadDaily;
+  const spreadHasFraction = Math.abs(spreadDaily - spreadSafe) > 0.01 && spreadDaily > 0;
 
-  // Mode 3: Smart Survival Mode (minimum days needed so daily >= survivalFloor)
+  // Mode 3: Smart Survival Mode
   const maxSavePerDay = baseDailyBudget - safeFloor;
   let smartPlan;
 
@@ -253,7 +291,7 @@ export function simulateTreat({
       savePerDay: 0,
       targetDateLabel: null,
       maxAffordableTreat,
-      message: `ราคามื้อนี้เกินงบที่เหลืออยู่ (${formatBaht(availableBudget)} ฿) แนะนำลดราคามื้อพิเศษลง`
+      message: `ราคามื้อนี้เกินงบที่เหลืออยู่ (${formatBahtFloor(availableBudget)} ฿) แนะนำลดราคามื้อพิเศษลง`
     };
   } else if (effectiveCost <= EPS) {
     smartPlan = {
@@ -274,7 +312,7 @@ export function simulateTreat({
       savePerDay: 0,
       targetDateLabel: null,
       maxAffordableTreat: 0,
-      message: `งบปกติตอนนี้ (${formatBaht(baseDailyBudget)} ฿/วัน) อยู่ที่ระดับงบกันตายแล้ว แนะนำลดงบกันตายหรือรอรอบเดือนหน้า`
+      message: `งบปกติตอนนี้ (${formatBahtFloor(baseDailyBudget)} ฿/วัน) อยู่ที่ระดับงบกันตายแล้ว แนะนำลดงบกันตายหรือรอรอบเดือนหน้า`
     };
   } else {
     const recommendedDays = Math.max(1, Math.ceil(effectiveCost / maxSavePerDay - EPS));
@@ -294,8 +332,8 @@ export function simulateTreat({
       targetDateLabel: addDaysFormatted(recommendedDays),
       maxAffordableTreat,
       message: fitsThisCycle
-        ? `เก็บวันละ ${formatBaht(actualSavePerDay)} ฿ เป็นเวลา ${recommendedDays} วัน จะยังเหลือใช้วันละ ${formatBaht(dailyDuringSaving)} ฿`
-        : `ต้องใช้เวลาเก็บ ${recommendedDays} วัน (เกินรอบ ${safeDays} วันที่เหลือ) ถ้างบไม่ตึงกว่ากันตาย กินได้สูงสุดประมาณ ${formatBaht(maxAffordableTreat)} ฿`
+        ? `เก็บวันละ ${formatBahtCeil(actualSavePerDay)} ฿ เป็นเวลา ${recommendedDays} วัน จะยังเหลือใช้วันละ ${formatBahtFloor(dailyDuringSaving)} ฿`
+        : `ต้องใช้เวลาเก็บ ${recommendedDays} วัน (เกินรอบ ${safeDays} วันที่เหลือ) ถ้างบไม่ตึงกว่ากันตาย กินได้สูงสุดประมาณ ${formatBahtFloor(maxAffordableTreat)} ฿`
     };
   }
 
@@ -305,6 +343,7 @@ export function simulateTreat({
     isOverReserved,
     overReservedAmount: Math.max(0, safeReserved - safeRemaining),
     baseDailyBudget,
+    baseDailySafe,
     effectiveCost,
     effectiveReplace,
     savedByReplacingMeal: effectiveReplace ? Math.min(safeTreatCost, baseDailyBudget) : 0,
@@ -314,14 +353,19 @@ export function simulateTreat({
     countdown: {
       savingDays: clampedDaysUntil,
       savePerDay,
+      savePerDaySafe: ceilBaht(savePerDay),
       dailyBudget: countdownDaily,
+      dailySafe: countdownSafe,
       normalAfterDays: countdownAfterDays,
       normalDailyBudget: baseDailyBudget,
+      normalDailySafe: baseDailySafe,
       targetDateLabel: addDaysFormatted(effectiveReplace && safeDays === 1 ? 0 : clampedDaysUntil),
       status: countdownStatus
     },
     spread: {
       dailyBudget: spreadDaily,
+      dailySafe: spreadSafe,
+      hasFraction: spreadHasFraction,
       spreadDaysCount,
       noOtherDaysLeft,
       diffPerDay: Math.max(0, spreadDiffPerDay),
@@ -333,17 +377,21 @@ export function simulateTreat({
 }
 
 /**
- * Computes the real active budget schedule from all locked treats.
- * Supports simultaneous countdown ("เป้าภารกิจพิเศษ") and spread ("ถัวทั้งเดือน") treats.
+ * Computes the real active budget schedule from start-of-day balance and all locked treats.
+ * Supports meal-by-meal tracking: pass `spentToday` so today's allowance stays stable
+ * while `todayRemaining = todaySafeBudget - spentToday` updates live with every meal!
  */
 export function computeActivePlan({
   remainingBudget,
   daysLeft,
   survivalFloor = 60,
-  plannedTreats = []
+  plannedTreats = [],
+  spentToday = 0
 }) {
   const safeDays = Math.min(365, Math.max(1, Math.floor(Number(daysLeft) || 1)));
   const safeRemaining = Math.max(0, Number.isFinite(Number(remainingBudget)) ? Number(remainingBudget) : 0);
+  const safeSpentToday = Math.max(0, Number.isFinite(Number(spentToday)) ? Number(spentToday) : 0);
+  const startOfDayBudget = safeRemaining + safeSpentToday;
   const safeFloor = Math.max(0, Number.isFinite(Number(survivalFloor)) ? Number(survivalFloor) : 0);
   const treats = Array.isArray(plannedTreats) ? plannedTreats : [];
 
@@ -355,32 +403,32 @@ export function computeActivePlan({
   const isOverReserved = totalCost > safeRemaining + EPS;
   const overReservedAmount = Math.max(0, totalCost - safeRemaining);
 
-  // Track already-saved cash sitting inside remainingBudget for countdown treats.
   const totalSavedForCountdowns = countdownTreats.reduce((sum, t) => {
     const cost = Math.max(0, Number(t.cost) || 0);
     const saved = Math.max(0, Math.min(cost, Number(t.savedSoFar) || 0));
     return sum + saved;
   }, 0);
 
-  // Pool available for regular daily food (after spread treats and already-saved countdown cash).
-  const unreservedPool = Math.max(0, safeRemaining - spreadTotal - totalSavedForCountdowns);
+  // Pool at the START of today available for regular daily food
+  const unreservedPool = Math.max(0, startOfDayBudget - spreadTotal - totalSavedForCountdowns);
   const normalDailyBudget = unreservedPool / safeDays;
-
-  // Remaining unreserved pool if ALL locked treats (both spread and countdown) are fully funded.
+  const normalDailySafe = floorBaht(normalDailyBudget);
   const fullReserveAvailable = Math.max(0, safeRemaining - totalCost);
 
-  // Build per-mission breakdown for every countdown treat.
   const missions = countdownTreats.map((t) => {
     const cost = Math.max(0, Number(t.cost) || 0);
     const replaceDayMeal = Boolean(t.replaceDayMeal);
     const maxReplaceAllowance = replaceDayMeal ? Math.min(cost, normalDailyBudget) : 0;
     const savedSoFar = Math.max(0, Math.min(cost, Number(t.savedSoFar) || 0));
 
-    // Amount still required to collect from daily saving days.
     const stillToSave = Math.max(0, cost - savedSoFar - maxReplaceAllowance);
-    const rawDays = Number.isFinite(t.remainingSavingDays) ? Math.floor(t.remainingSavingDays) : Math.floor(Number(t.daysUntil) || 1);
+    const rawDays = Number.isFinite(t.remainingSavingDays)
+      ? Math.floor(t.remainingSavingDays)
+      : Math.floor(Number(t.daysUntil) || 1);
     const effectiveSavingDays = Math.min(safeDays, Math.max(0, rawDays));
-    const isReady = stillToSave <= EPS || (effectiveSavingDays === 0 && savedSoFar + maxReplaceAllowance + EPS >= cost);
+    const isReady =
+      stillToSave <= EPS ||
+      (effectiveSavingDays === 0 && savedSoFar + maxReplaceAllowance + EPS >= cost);
 
     const isLastDayReplace = replaceDayMeal && safeDays === 1 && !isReady;
     const savePerDay = isReady
@@ -391,13 +439,9 @@ export function computeActivePlan({
 
     const totalTargetForSaving = Math.max(0, cost - maxReplaceAllowance);
     const progressPercent =
-      cost <= EPS
+      cost <= EPS || isReady || totalTargetForSaving <= EPS
         ? 100
-        : isReady
-          ? 100
-          : totalTargetForSaving <= EPS
-            ? 100
-            : Math.max(0, Math.min(100, (savedSoFar / totalTargetForSaving) * 100));
+        : Math.max(0, Math.min(100, (savedSoFar / totalTargetForSaving) * 100));
 
     const targetDateLabel = isReady
       ? 'พร้อมกินแล้ว!'
@@ -413,6 +457,7 @@ export function computeActivePlan({
       maxReplaceAllowance,
       remainingSavingDays: effectiveSavingDays,
       savePerDay,
+      savePerDaySafe: ceilBaht(savePerDay),
       isReady,
       isLastDayReplace,
       progressPercent,
@@ -423,10 +468,8 @@ export function computeActivePlan({
   const activeMissions = missions.filter((m) => !m.isReady && m.stillToSave > EPS);
   const readyMissions = missions.filter((m) => m.isReady);
 
-  // Build non-overlapping timeline segments for all active countdown missions.
   const segments = [];
   if (activeMissions.length > 0) {
-    // Collect positive day boundaries (e.g. [2, 6] for a 2-day and 6-day mission).
     const boundarySet = new Set();
     let hasZeroDayMission = false;
     for (const m of activeMissions) {
@@ -441,16 +484,22 @@ export function computeActivePlan({
     if (hasZeroDayMission && boundaries.length === 0) {
       const saveTotal = activeMissions.reduce((sum, m) => sum + m.savePerDay, 0);
       const daily = normalDailyBudget - saveTotal;
+      const dailySafe = floorBaht(daily);
       segments.push({
         type: 'mission',
-        label: activeMissions.length === 1 ? `เก็บเพิ่มให้${activeMissions[0].name}` : 'เก็บเพิ่มให้ภารกิจพิเศษ',
+        label:
+          activeMissions.length === 1
+            ? `เก็บเพิ่มให้${activeMissions[0].name}`
+            : 'เก็บเพิ่มให้ภารกิจพิเศษ',
         days: 1,
         dailyBudget: isOverReserved ? Math.min(daily, -overReservedAmount) : daily,
+        dailySafe: isOverReserved ? Math.min(dailySafe, -ceilBaht(overReservedAmount)) : dailySafe,
         savePerDay: saveTotal,
+        savePerDaySafe: ceilBaht(saveTotal),
         missions: activeMissions,
         status: isOverReserved
           ? { level: 'impossible', label: 'เกินงบ!', hint: 'ยอดกันไว้เกินเงินที่เหลือ', badgeText: 'เกินงบ' }
-          : getRealityStatus(daily, safeFloor)
+          : getRealityStatus(dailySafe, safeFloor)
       });
     } else {
       let prevDay = 0;
@@ -460,6 +509,7 @@ export function computeActivePlan({
         const covering = activeMissions.filter((m) => m.remainingSavingDays >= endDay);
         const saveTotal = covering.reduce((sum, m) => sum + m.savePerDay, 0);
         const daily = normalDailyBudget - saveTotal;
+        const dailySafe = floorBaht(daily);
         const isFirst = prevDay === 0;
         segments.push({
           type: 'mission',
@@ -475,9 +525,11 @@ export function computeActivePlan({
           endDay,
           days: spanDays,
           dailyBudget: daily,
+          dailySafe,
           savePerDay: saveTotal,
+          savePerDaySafe: ceilBaht(saveTotal),
           missions: covering,
-          status: getRealityStatus(daily, safeFloor)
+          status: getRealityStatus(dailySafe, safeFloor)
         });
         prevDay = endDay;
       }
@@ -491,9 +543,11 @@ export function computeActivePlan({
           endDay: safeDays,
           days: afterDays,
           dailyBudget: normalDailyBudget,
+          dailySafe: normalDailySafe,
           savePerDay: 0,
+          savePerDaySafe: 0,
           missions: [],
-          status: getRealityStatus(normalDailyBudget, safeFloor)
+          status: getRealityStatus(normalDailySafe, safeFloor)
         });
       }
     }
@@ -503,7 +557,11 @@ export function computeActivePlan({
   const hasReadyMission = readyMissions.length > 0;
   const todaySegment = hasActiveMission ? segments[0] : null;
   const todayBudget = hasActiveMission ? todaySegment.dailyBudget : normalDailyBudget;
+  const todaySafeBudget = hasActiveMission ? todaySegment.dailySafe : normalDailySafe;
   const todaySavePerDay = hasActiveMission ? todaySegment.savePerDay : 0;
+  const todayRemaining = todaySafeBudget - safeSpentToday;
+  const todayProgressPercent =
+    todaySafeBudget > 0 ? Math.min(100, Math.max(0, (safeSpentToday / todaySafeBudget) * 100)) : 100;
 
   let modeSummary = 'normal';
   if (hasActiveMission) modeSummary = 'mission';
@@ -512,6 +570,7 @@ export function computeActivePlan({
 
   return {
     modeSummary,
+    startOfDayBudget,
     totalCost,
     spreadTotal,
     totalSavedForCountdowns,
@@ -519,8 +578,14 @@ export function computeActivePlan({
     overReservedAmount,
     fullReserveAvailable,
     normalDailyBudget,
+    normalDailySafe,
     todayBudget,
+    todaySafeBudget,
+    spentToday: safeSpentToday,
+    todayRemaining,
+    todayProgressPercent,
     todaySavePerDay,
+    todaySavePerDaySafe: ceilBaht(todaySavePerDay),
     hasActiveMission,
     hasReadyMission,
     spreadTreats,
@@ -529,26 +594,24 @@ export function computeActivePlan({
     readyMissions,
     segments,
     todayStatus:
-      isOverReserved && todayBudget <= EPS
+      isOverReserved && todaySafeBudget <= 0
         ? {
             level: 'impossible',
             label: 'เกินงบ!',
             hint: 'ยอดที่กันไว้เกินเงินที่เหลืออยู่',
             badgeText: 'เกินงบ'
           }
-        : getRealityStatus(todayBudget, safeFloor)
+        : getRealityStatus(todaySafeBudget, safeFloor)
   };
 }
 
 /**
- * Computes updated planned treats after a daily check-in (with deductDay = true).
- * Returns exact deltas so Undo restores every treat's savedSoFar and remainingSavingDays cleanly.
+ * Allocates saved progress for active missions when a calendar day finishes.
  */
 export function allocateDailyProgress({ plannedTreats, activePlan, spentAmount }) {
   const safeSpent = Math.max(0, Number.isFinite(spentAmount) ? spentAmount : 0);
   const surplusOverNormal = Math.max(0, activePlan.normalDailyBudget - safeSpent);
 
-  // Allocate available daily saving proportionally to each active mission's scheduled savePerDay.
   const activeMap = new Map(activePlan.activeMissions.map((m) => [m.id, m]));
   const totalScheduledSave = activePlan.activeMissions.reduce((sum, m) => sum + m.savePerDay, 0);
 
@@ -566,10 +629,8 @@ export function allocateDailyProgress({ plannedTreats, activePlan, spentAmount }
 
     let targetAdd = 0;
     if (surplusOverNormal >= totalScheduledSave - EPS) {
-      // User met (or beat) today's mission target -> move the exact scheduled amount into the mission jar.
       targetAdd = mission.savePerDay;
     } else if (totalScheduledSave > EPS && surplusOverNormal > 0) {
-      // User saved partially -> split what was saved proportionally.
       targetAdd = (surplusOverNormal * mission.savePerDay) / totalScheduledSave;
     }
 
@@ -599,8 +660,8 @@ export function allocateDailyProgress({ plannedTreats, activePlan, spentAmount }
 }
 
 /**
- * Synchronizes saved daysLeft & mission countdowns with the real calendar date
- * so returning after skipping days automatically reflects the true days remaining.
+ * Synchronizes saved daysLeft & active countdown missions automatically at midnight rollover.
+ * When a new calendar day starts, settles yesterday's mission saving progress automatically!
  */
 export function syncStateWithCalendar(state, todayISO = getTodayISO()) {
   if (!state || !state.budget) {
@@ -608,17 +669,18 @@ export function syncStateWithCalendar(state, todayISO = getTodayISO()) {
   }
 
   const budget = state.budget;
-  const checkedInToday = budget.lastCheckedInDateISO === todayISO;
+  const lastActiveISO = isValidISODate(budget.lastActiveDateISO) ? budget.lastActiveDateISO : null;
 
-  // Backfill targetEndDateISO for older saved states without altering daysLeft
+  // Backfill targetEndDateISO / lastActiveDateISO on first run without altering daysLeft
   if (!isValidISODate(budget.targetEndDateISO)) {
-    const computedEnd = addDaysISO(todayISO, budget.daysLeft + (checkedInToday ? 1 : 0));
+    const computedEnd = addDaysISO(todayISO, budget.daysLeft);
     return {
       state: {
         ...state,
         budget: {
           ...budget,
-          targetEndDateISO: computedEnd
+          targetEndDateISO: computedEnd,
+          lastActiveDateISO: todayISO
         }
       },
       rolledDays: 0,
@@ -627,28 +689,47 @@ export function syncStateWithCalendar(state, todayISO = getTodayISO()) {
   }
 
   const rawRemaining = diffCalendarDays(todayISO, budget.targetEndDateISO);
-  const nextDaysLeft = Math.min(365, Math.max(1, rawRemaining - (checkedInToday ? 1 : 0)));
+  const nextDaysLeft = Math.min(365, Math.max(1, rawRemaining));
   const rolledDays = Math.max(0, budget.daysLeft - nextDaysLeft);
 
+  let nextTreats = state.plannedTreats || [];
   let treatsChanged = false;
-  const nextTreats = (state.plannedTreats || []).map((treat) => {
-    if (treat.mode === 'spread' || !isValidISODate(treat.targetDateISO)) return treat;
-    const rawTreatDays = diffCalendarDays(todayISO, treat.targetDateISO);
-    const nextTreatDays = Math.min(
-      nextDaysLeft,
-      Math.max(0, rawTreatDays - (checkedInToday ? 1 : 0))
-    );
-    if (nextTreatDays !== treat.remainingSavingDays) {
-      treatsChanged = true;
-      return {
-        ...treat,
-        remainingSavingDays: nextTreatDays
-      };
-    }
-    return treat;
-  });
 
-  if (nextDaysLeft === budget.daysLeft && !treatsChanged) {
+  // If at least 1 calendar day has passed since lastActiveISO, settle mission savings for elapsed days
+  if (lastActiveISO && diffCalendarDays(lastActiveISO, todayISO) > 0 && nextTreats.length > 0) {
+    const spentPrevDay = computeSpentOnDate(state.dailyLogs, lastActiveISO);
+    const prevPlan = computeActivePlan({
+      remainingBudget: budget.remainingBudget,
+      daysLeft: budget.daysLeft,
+      survivalFloor: budget.survivalFloor,
+      plannedTreats: nextTreats,
+      spentToday: spentPrevDay
+    });
+
+    if (prevPlan.activeMissions.length > 0) {
+      const settled = allocateDailyProgress({
+        plannedTreats: nextTreats,
+        activePlan: prevPlan,
+        spentAmount: spentPrevDay
+      });
+      nextTreats = settled.nextTreats;
+      treatsChanged = true;
+    }
+
+    // Align remainingSavingDays with targetDateISO for any multi-day gap
+    nextTreats = nextTreats.map((treat) => {
+      if (treat.mode === 'spread' || !isValidISODate(treat.targetDateISO)) return treat;
+      const rawTreatDays = diffCalendarDays(todayISO, treat.targetDateISO);
+      const nextTreatDays = Math.min(nextDaysLeft, Math.max(0, rawTreatDays));
+      if (nextTreatDays !== treat.remainingSavingDays) {
+        treatsChanged = true;
+        return { ...treat, remainingSavingDays: nextTreatDays };
+      }
+      return treat;
+    });
+  }
+
+  if (nextDaysLeft === budget.daysLeft && lastActiveISO === todayISO && !treatsChanged) {
     return { state, rolledDays: 0, changed: false };
   }
 
@@ -657,7 +738,8 @@ export function syncStateWithCalendar(state, todayISO = getTodayISO()) {
       ...state,
       budget: {
         ...budget,
-        daysLeft: nextDaysLeft
+        daysLeft: nextDaysLeft,
+        lastActiveDateISO: todayISO
       },
       plannedTreats: nextTreats
     },
@@ -667,16 +749,18 @@ export function syncStateWithCalendar(state, todayISO = getTodayISO()) {
 }
 
 /**
- * Computes summary stats from the user's check-in history for the Monthly Stats card.
+ * Aggregates meal-by-meal logs per calendar date to compute accurate monthly stats.
  */
 export function computeMonthlyStats(dailyLogs = [], todayISO = getTodayISO()) {
   const logs = Array.isArray(dailyLogs) ? dailyLogs : [];
   let totalSpent = 0;
   let totalTopUp = 0;
-  let netSaved = 0;
   let treatsCompleted = 0;
-  let checkInDays = 0;
-  let checkedInToday = false;
+  let mealsTodayCount = 0;
+  let spentToday = 0;
+
+  // Group regular meal logs by calendar date (fallback key for legacy logs without loggedDateISO)
+  const dayGroups = new Map();
 
   for (const log of logs) {
     const amount = Number.isFinite(log.amount) ? log.amount : 0;
@@ -689,12 +773,32 @@ export function computeMonthlyStats(dailyLogs = [], todayISO = getTodayISO()) {
       treatsCompleted += 1;
       continue;
     }
-    if (log.deductDay) {
-      checkInDays += 1;
-      const expected = Number.isFinite(log.expectedDaily) ? log.expectedDaily : 0;
-      netSaved += expected - amount;
-      if (log.loggedDateISO === todayISO) {
-        checkedInToday = true;
+
+    const key = isValidISODate(log.loggedDateISO) ? log.loggedDateISO : `legacy_${log.id}`;
+    if (log.loggedDateISO === todayISO) {
+      mealsTodayCount += 1;
+      spentToday += amount;
+    }
+
+    const group = dayGroups.get(key) || { spent: 0, expected: 0 };
+    group.spent += amount;
+    if (Number.isFinite(log.expectedDaily) && log.expectedDaily > 0) {
+      group.expected = Math.max(group.expected, log.expectedDaily);
+    }
+    dayGroups.set(key, group);
+  }
+
+  let netSaved = 0;
+  let daysWithinBudget = 0;
+  let daysOverBudget = 0;
+
+  for (const [, group] of dayGroups.entries()) {
+    if (group.expected > 0) {
+      netSaved += group.expected - group.spent;
+      if (group.spent <= group.expected) {
+        daysWithinBudget += 1;
+      } else {
+        daysOverBudget += 1;
       }
     }
   }
@@ -704,7 +808,11 @@ export function computeMonthlyStats(dailyLogs = [], todayISO = getTodayISO()) {
     totalTopUp,
     netSaved,
     treatsCompleted,
-    checkInDays,
-    checkedInToday
+    checkInDays: dayGroups.size,
+    daysWithinBudget,
+    daysOverBudget,
+    mealsTodayCount,
+    spentToday,
+    checkedInToday: mealsTodayCount > 0
   };
 }

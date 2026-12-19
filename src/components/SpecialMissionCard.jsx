@@ -7,7 +7,7 @@ import {
   PartyPopper,
   Trash2
 } from 'lucide-react';
-import { formatBaht } from '../utils/calculator';
+import { formatBaht, formatBahtCeil, formatBahtFloor } from '../utils/calculator';
 
 export default function SpecialMissionCard({
   activePlan,
@@ -90,7 +90,7 @@ export default function SpecialMissionCard({
                   <span className="phase-days num">{seg.days} วัน</span>
                 </div>
                 <div className="phase-amount num">
-                  {formatBaht(seg.dailyBudget)}
+                  {formatBahtFloor(seg.dailySafe)}
                   <span>฿ / วัน</span>
                 </div>
                 <div className="phase-note">
@@ -98,7 +98,7 @@ export default function SpecialMissionCard({
                     'กลับมาใช้งบปกติเหมือนเดิม'
                   ) : (
                     <>
-                      หักเก็บ <strong className="num">{formatBaht(seg.savePerDay)} ฿/วัน</strong>
+                      หักเก็บ <strong className="num">{formatBahtCeil(seg.savePerDay)} ฿/วัน</strong>
                     </>
                   )}
                 </div>
@@ -213,7 +213,7 @@ export default function SpecialMissionCard({
                   <>
                     เหลือ <strong className="num">{m.remainingSavingDays} วัน</strong> (เป้า{' '}
                     {m.targetDateLabel}) • เก็บวันละ{' '}
-                    <strong className="num">{formatBaht(m.savePerDay)} ฿</strong>
+                    <strong className="num">{formatBahtCeil(m.savePerDay)} ฿</strong>
                   </>
                 )}
               </span>

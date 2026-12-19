@@ -16,7 +16,6 @@ export default function BudgetSetupCard({
   onChangeBudget
 }) {
   const todayISO = getTodayISO();
-  const checkedInToday = budget.lastCheckedInDateISO === todayISO;
 
   const [paydayDate, setPaydayDate] = useState(
     isValidISODate(budget.targetEndDateISO) ? budget.targetEndDateISO : ''
@@ -68,7 +67,7 @@ export default function BudgetSetupCard({
     const parsed = Number(raw);
     if (Number.isFinite(parsed) && parsed >= 1) {
       const clamped = Math.min(365, Math.floor(parsed));
-      const nextEnd = addDaysISO(todayISO, clamped + (checkedInToday ? 1 : 0));
+      const nextEnd = addDaysISO(todayISO, clamped);
       setPaydayDate(nextEnd);
       onChangeBudget({
         ...budget,
@@ -85,7 +84,7 @@ export default function BudgetSetupCard({
       Number.isFinite(parsed) && parsed >= 1 ? Math.min(365, Math.floor(parsed)) : budget.daysLeft;
     setDaysText(String(clamped));
     if (clamped !== budget.daysLeft) {
-      const nextEnd = addDaysISO(todayISO, clamped + (checkedInToday ? 1 : 0));
+      const nextEnd = addDaysISO(todayISO, clamped);
       setPaydayDate(nextEnd);
       onChangeBudget({
         ...budget,
@@ -111,7 +110,7 @@ export default function BudgetSetupCard({
     setPaydayDate(dateStr);
     if (!isValidISODate(dateStr)) return;
     const rawDiff = diffCalendarDays(todayISO, dateStr);
-    const diffDays = Math.min(365, Math.max(1, rawDiff - (checkedInToday ? 1 : 0)));
+    const diffDays = Math.min(365, Math.max(1, rawDiff));
     setDaysText(String(diffDays));
     onChangeBudget({
       ...budget,
