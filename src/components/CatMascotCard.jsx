@@ -18,8 +18,10 @@ export default function CatMascotCard({
   activePlan,
   accessory = 'none',
   unlockedCount = 1,
-  totalAccessories = 5,
+  totalAccessories = 6,
   currentStreak = 0,
+  catLevel = 1,
+  catLevelBadge = '🌱',
   hasSimulatorTreat,
   preferActual,
   compact = false,
@@ -99,6 +101,9 @@ export default function CatMascotCard({
           <span className={`mascot-mood-pill mood-${mood}`}>
             <span>{meta.emoji}</span>
             <span>{meta.label}</span>
+          </span>
+          <span className="level-mini-pill num" title="เลเวลน้องส้มจากการจดสม่ำเสมอ">
+            {catLevelBadge} Lv.{catLevel}
           </span>
           {currentStreak > 0 && (
             <span className="streak-mini-pill num" title="คุมงบเข้าเป้าติดต่อกัน">

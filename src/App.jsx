@@ -21,6 +21,9 @@ import CatMascotCard from './components/CatMascotCard.jsx';
 import BudgetSetupCard from './components/BudgetSetupCard.jsx';
 import SpecialMissionCard from './components/SpecialMissionCard.jsx';
 import MonthlyStatsCard from './components/MonthlyStatsCard.jsx';
+import AnalyticsChartsCard from './components/AnalyticsChartsCard.jsx';
+import NongSomLevelCard from './components/NongSomLevelCard.jsx';
+import AppPreferencesCard from './components/AppPreferencesCard.jsx';
 import TreatSimulator from './components/TreatSimulator.jsx';
 import PlannedTreatsPanel from './components/PlannedTreatsPanel.jsx';
 import DailyCheckInPanel from './components/DailyCheckInPanel.jsx';
@@ -43,7 +46,13 @@ import {
   formatBahtFloor
 } from './utils/calculator.js';
 import { resolveMascotState, PET_LINES } from './utils/mascot.js';
-import { computeStreakAndCalendar, getUnlockedAccessories } from './utils/gamification.js';
+import {
+  computeStreakAndCalendar,
+  computeNongSomProgress,
+  getUnlockedAccessories,
+  CAT_ACCESSORIES
+} from './utils/gamification.js';
+import { computeWeeklyChartData, computeMonthlyAnalytics } from './utils/analytics.js';
 import { playSound } from './utils/sound.js';
 import {
   NO_TREAT_DRAFT,
@@ -53,7 +62,9 @@ import {
   loadThemePreference,
   saveThemePreference,
   loadSoundPreference,
-  saveSoundPreference
+  saveSoundPreference,
+  loadReminderPreference,
+  saveReminderPreference
 } from './utils/storage.js';
 import { supabase, isSupabaseConfigured, signOutUser } from './lib/supabase.js';
 import { fetchCloudState, upsertCloudState } from './utils/cloudSync.js';
@@ -99,6 +110,18 @@ export default function App() {
   const [authUser, setAuthUser] = useState(null);
   const [syncStatus, setSyncStatus] = useState('local');
   const [toastMsg, setToastMsg] = useState(null);
+  const [deferredPwaPrompt, setDeferredPwaPrompt] = useState(null);
+  const [isStandalone, setIsStandalone] = useState(() => {
+    if (typeof window === 'undefined') return false;
+    return (
+      window.matchMedia?.('(display-mode: standalone)')?.matches ||
+      window.navigator?.standalone === true
+    );
+  });
+  const [reminder, setReminder] = useState(() => loadReminderPreference());
+  const [notificationPermission, setNotificationPermission] = useState(() =>
+    typeof window !== 'undefined' && 'Notification' in window ? Notification.permission : 'unsupported'
+  );
 
   const reactionTimerRef = useRef(null);
   const toastTimerRef = useRef(null);
@@ -151,6 +174,30 @@ export default function App() {
   useEffect(() => {
     saveSoundPreference(soundEnabled);
   }, [soundEnabled]);
+
+  useEffect(() => {
+    saveReminderPreference(reminder);
+  }, [reminder]);
+
+  // Listen for PWA install prompt & appinstalled events
+  useEffect(() => {
+    if (typeof window === 'undefined') return undefined;
+    const handleBeforeInstall = (e) => {
+      e.preventDefault();
+      setDeferredPwaPrompt(e);
+    };
+    const handleInstalled = () => {
+      setIsStandalone(true);
+      setDeferredPwaPrompt(null);
+      showToast('ติดตั้ง “กินได้มั้ย?” ลงหน้าจอเรียบร้อยแล้ว! 🎉');
+    };
+    window.addEventListener('beforeinstallprompt', handleBeforeInstall);
+    window.addEventListener('appinstalled', handleInstalled);
+    return () => {
+      window.removeEventListener('beforeinstallprompt', handleBeforeInstall);
+      window.removeEventListener('appinstalled', handleInstalled);
+    };
+  }, []);
 
   useEffect(() => {
     if (initialSyncRef.current?.rolledDays > 0) {
@@ -295,17 +342,80 @@ export default function App() {
     [appState.dailyLogs]
   );
 
+  const nongSomProgress = useMemo(
+    () =>
+      computeNongSomProgress({
+        dailyLogs: appState.dailyLogs,
+        stats: monthlyStats,
+        streakInfo,
+        purchasedAccessories: appState.purchasedAccessories
+      }),
+    [appState.dailyLogs, monthlyStats, streakInfo, appState.purchasedAccessories]
+  );
+
+  const weeklyChartData = useMemo(
+    () => computeWeeklyChartData(appState.dailyLogs, activePlan.todaySafeBudget),
+    [appState.dailyLogs, activePlan.todaySafeBudget]
+  );
+
+  const monthlyAnalytics = useMemo(
+    () => computeMonthlyAnalytics(appState.dailyLogs, activePlan.normalDailySafe),
+    [appState.dailyLogs, activePlan.normalDailySafe]
+  );
+
   const accessories = useMemo(
     () =>
-      getUnlockedAccessories({
-        checkInDays: monthlyStats.checkInDays,
-        totalTopUp: monthlyStats.totalTopUp,
-        netSaved: monthlyStats.netSaved,
-        treatsCompleted: monthlyStats.treatsCompleted,
-        bestStreak: streakInfo.bestStreak
-      }),
-    [monthlyStats, streakInfo.bestStreak]
+      getUnlockedAccessories(
+        {
+          checkInDays: monthlyStats.checkInDays,
+          totalTopUp: monthlyStats.totalTopUp,
+          netSaved: monthlyStats.netSaved,
+          treatsCompleted: monthlyStats.treatsCompleted,
+          bestStreak: streakInfo.bestStreak,
+          level: nongSomProgress.level
+        },
+        appState.purchasedAccessories
+      ),
+    [monthlyStats, streakInfo.bestStreak, nongSomProgress.level, appState.purchasedAccessories]
   );
+
+  // Check daily logging reminder once per minute when enabled
+  useEffect(() => {
+    if (!reminder.enabled) return undefined;
+
+    const checkReminder = () => {
+      const todayISO = getTodayISO();
+      if (reminder.lastNotifiedISO === todayISO) return;
+      if (monthlyStats.mealsTodayCount > 0) return;
+
+      const [hh, mm] = (reminder.time || '20:00').split(':').map(Number);
+      const now = new Date();
+      if (now.getHours() > hh || (now.getHours() === hh && now.getMinutes() >= mm)) {
+        const msg = 'เหมียว~ วันนี้กินอะไรไปบ้าง แวะมาจดค่ากินกับน้องส้มกันนะ 🐱';
+        if (
+          typeof window !== 'undefined' &&
+          'Notification' in window &&
+          Notification.permission === 'granted'
+        ) {
+          try {
+            new Notification('กินได้มั้ย? — เตือนจดรายจ่าย', {
+              body: msg,
+              icon: '/favicon.svg'
+            });
+          } catch {
+            showToast(msg, 4500);
+          }
+        } else {
+          showToast(msg, 4500);
+        }
+        setReminder((prev) => ({ ...prev, lastNotifiedISO: todayISO }));
+      }
+    };
+
+    checkReminder();
+    const timer = setInterval(checkReminder, 60000);
+    return () => clearInterval(timer);
+  }, [reminder.enabled, reminder.time, reminder.lastNotifiedISO, monthlyStats.mealsTodayCount]);
 
   const effectiveAccessory = useMemo(() => {
     const found = accessories.find((a) => a.id === appState.equippedAccessory);
@@ -426,6 +536,89 @@ export default function App() {
         2200
       );
     }
+  };
+
+  const handleBuyAccessoryWithCoins = (accId) => {
+    const item = CAT_ACCESSORIES.find((a) => a.id === accId);
+    if (!item || item.coinCost <= 0) return;
+    if (nongSomProgress.coinBalance < item.coinCost) {
+      showToast('เหรียญอุ้งเท้ายังไม่พอนะ จดรายจ่ายสะสมเพิ่มอีกนิด! 🐾');
+      return;
+    }
+
+    playSound('celebrate', soundEnabled);
+    triggerConfetti();
+    setAppState((prev) => ({
+      ...prev,
+      equippedAccessory: accId,
+      purchasedAccessories: Array.from(new Set([...(prev.purchasedAccessories || []), accId]))
+    }));
+    showToast(`แลกและใส่ ${item.emoji} ${item.name} ให้น้องส้มแล้ว! 🎉`, 3200);
+  };
+
+  const handleInstallPwa = async () => {
+    if (!deferredPwaPrompt) return;
+    deferredPwaPrompt.prompt();
+    try {
+      const result = await deferredPwaPrompt.userChoice;
+      if (result?.outcome === 'accepted') {
+        setDeferredPwaPrompt(null);
+      }
+    } catch {
+      // Ignore prompt errors
+    }
+  };
+
+  const handleToggleReminder = async () => {
+    playSound('pop', soundEnabled);
+    if (reminder.enabled) {
+      setReminder((prev) => ({ ...prev, enabled: false }));
+      showToast('ปิดการแจ้งเตือนจดรายจ่ายแล้ว', 2200);
+      return;
+    }
+
+    if (typeof window !== 'undefined' && 'Notification' in window) {
+      if (Notification.permission === 'default') {
+        try {
+          const perm = await Notification.requestPermission();
+          setNotificationPermission(perm);
+        } catch {
+          // Ignore permission request failure
+        }
+      } else {
+        setNotificationPermission(Notification.permission);
+      }
+    }
+
+    setReminder((prev) => ({ ...prev, enabled: true }));
+    showToast(`เปิดแจ้งเตือนเวลา ${reminder.time} น. เรียบร้อยแล้ว 🔔`, 2600);
+  };
+
+  const handleChangeReminderTime = (nextTime) => {
+    if (!/^\d{2}:\d{2}$/.test(nextTime)) return;
+    setReminder((prev) => ({ ...prev, time: nextTime, lastNotifiedISO: null }));
+  };
+
+  const handleTestReminder = () => {
+    playSound('meow', soundEnabled);
+    const msg = 'เหมียว~ ถึงเวลาจดค่ากินวันนี้แล้วนะ! กดมาบันทึกกับน้องส้มได้เลย 🐱';
+    if (
+      typeof window !== 'undefined' &&
+      'Notification' in window &&
+      Notification.permission === 'granted'
+    ) {
+      try {
+        new Notification('กินได้มั้ย? — ทดสอบแจ้งเตือน', {
+          body: msg,
+          icon: '/favicon.svg'
+        });
+        showToast('ส่งการแจ้งเตือนทดสอบแล้ว! 🔔');
+        return;
+      } catch {
+        // Fallback to in-app toast
+      }
+    }
+    showToast(msg, 4000);
   };
 
   const handleSignOut = async () => {
@@ -1041,7 +1234,10 @@ export default function App() {
       </nav>
 
       {/* Tab Content Views */}
-      <main className="main-container main-tab-layout" key={activeTab}>
+      <main
+        className={`main-container main-tab-layout ${activeTab === 'stats' ? 'stats-tab-grid' : ''}`}
+        key={activeTab}
+      >
         {activeTab === 'home' && (
           <>
             <div className="left-column">
@@ -1053,6 +1249,8 @@ export default function App() {
                 unlockedCount={unlockedCount}
                 totalAccessories={accessories.length}
                 currentStreak={streakInfo.currentStreak}
+                catLevel={nongSomProgress.level}
+                catLevelBadge={nongSomProgress.levelBadge}
                 hasSimulatorTreat={false}
                 preferActual
                 onOpenWardrobe={() => setWardrobeOpen(true)}
@@ -1154,6 +1352,16 @@ export default function App() {
           <>
             <div className="left-column">
               <MonthlyStatsCard stats={monthlyStats} streakInfo={streakInfo} alwaysShow />
+
+              <AnalyticsChartsCard
+                weeklyData={weeklyChartData}
+                monthlyData={monthlyAnalytics}
+              />
+
+              <NongSomLevelCard
+                progress={nongSomProgress}
+                onOpenWardrobe={() => setWardrobeOpen(true)}
+              />
             </div>
 
             <div className="right-column">
@@ -1162,6 +1370,17 @@ export default function App() {
                 activePlan={activePlan}
                 resetToken={resetToken}
                 onChangeBudget={handleChangeBudget}
+              />
+
+              <AppPreferencesCard
+                isStandalone={isStandalone}
+                canInstallPwa={Boolean(deferredPwaPrompt)}
+                onInstallPwa={handleInstallPwa}
+                reminder={reminder}
+                notificationPermission={notificationPermission}
+                onToggleReminder={handleToggleReminder}
+                onChangeReminderTime={handleChangeReminderTime}
+                onTestReminder={handleTestReminder}
               />
 
               <PlannedTreatsPanel
@@ -1267,7 +1486,9 @@ export default function App() {
         mood={mascot.mood}
         accessories={accessories}
         equippedId={effectiveAccessory}
+        coinBalance={nongSomProgress.coinBalance}
         onSelect={handleSelectAccessory}
+        onBuyWithCoins={handleBuyAccessoryWithCoins}
         onClose={() => setWardrobeOpen(false)}
       />
 

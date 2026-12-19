@@ -414,6 +414,28 @@ export default function OrangeCatSvg({ mood = 'happy', accessory = 'none', svgRe
               <circle cx="90" cy="107.5" r="4.2" fill="#FCA5A5" stroke="#991B1B" strokeWidth="1.8" />
             </g>
           )}
+
+          {/* Accessory: Cozy Knit Scarf */}
+          {accessory === 'scarf' && (
+            <g className="cat-acc-scarf">
+              <path
+                d="M58 103 Q90 116 122 103 L120 113 Q90 125 60 113 Z"
+                fill="#2A8565"
+                stroke="#18523E"
+                strokeWidth="2"
+                strokeLinejoin="round"
+              />
+              <path d="M72 108 L71 116 M90 112 L90 120 M108 108 L109 116" stroke="#FEF3C7" strokeWidth="2.4" strokeLinecap="round" />
+              <path
+                d="M104 111 L116 111 L113 130 L103 128 Z"
+                fill="#2A8565"
+                stroke="#18523E"
+                strokeWidth="1.8"
+                strokeLinejoin="round"
+              />
+              <line x1="105" y1="122" x2="113" y2="123" stroke="#FEF3C7" strokeWidth="2.2" strokeLinecap="round" />
+            </g>
+          )}
         </g>
 
         {/* Paws + Optional Instant Noodle Cup when Sad */}

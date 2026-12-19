@@ -8,7 +8,8 @@ import { addDaysISO, getTodayISO, isValidISODate } from './calculator.js';
 const STORAGE_KEY = 'kindaimai_demo_state_v1';
 const THEME_KEY = 'kindaimai_theme_v1';
 const SOUND_KEY = 'kindaimai_sound_v1';
-const VALID_ACCESSORIES = new Set(['none', 'bow', 'sunglasses', 'chef', 'crown']);
+const REMINDER_KEY = 'kindaimai_reminder_v1';
+const VALID_ACCESSORIES = new Set(['none', 'bow', 'scarf', 'sunglasses', 'chef', 'crown']);
 
 export const NO_TREAT_DRAFT = {
   emoji: '',
@@ -30,7 +31,8 @@ export function createDefaultState(todayISO = getTodayISO()) {
     treatDraft: { ...NO_TREAT_DRAFT },
     plannedTreats: [],
     dailyLogs: [],
-    equippedAccessory: 'none'
+    equippedAccessory: 'none',
+    purchasedAccessories: []
   };
 }
 
@@ -190,7 +192,16 @@ export function sanitizeAppState(parsed) {
     equippedAccessory:
       typeof parsed?.equippedAccessory === 'string' && VALID_ACCESSORIES.has(parsed.equippedAccessory)
         ? parsed.equippedAccessory
-        : 'none'
+        : 'none',
+    purchasedAccessories: Array.isArray(parsed?.purchasedAccessories)
+      ? Array.from(
+          new Set(
+            parsed.purchasedAccessories.filter(
+              (id) => typeof id === 'string' && VALID_ACCESSORIES.has(id) && id !== 'none'
+            )
+          )
+        )
+      : []
   };
 }
 
@@ -228,6 +239,34 @@ export function loadSoundPreference() {
 export function saveSoundPreference(enabled) {
   try {
     window.localStorage.setItem(SOUND_KEY, enabled ? 'on' : 'off');
+  } catch {
+    // Ignore
+  }
+}
+
+export function loadReminderPreference() {
+  const fallback = { enabled: false, time: '20:00', lastNotifiedISO: null };
+  try {
+    const raw = window.localStorage.getItem(REMINDER_KEY);
+    if (!raw) return fallback;
+    const parsed = JSON.parse(raw);
+    const time =
+      typeof parsed?.time === 'string' && /^\d{2}:\d{2}$/.test(parsed.time)
+        ? parsed.time
+        : '20:00';
+    return {
+      enabled: Boolean(parsed?.enabled),
+      time,
+      lastNotifiedISO: isValidISODate(parsed?.lastNotifiedISO) ? parsed.lastNotifiedISO : null
+    };
+  } catch {
+    return fallback;
+  }
+}
+
+export function saveReminderPreference(pref) {
+  try {
+    window.localStorage.setItem(REMINDER_KEY, JSON.stringify(pref));
   } catch {
     // Ignore
   }

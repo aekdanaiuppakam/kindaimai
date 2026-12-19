@@ -4503,3 +4503,758 @@ input {
   font-size: 0.71rem;
   color: var(--text-muted);
 }
+
+
+/* ======================================================
+   Phase 2: Analytics Bar Charts, Month Comparison,
+   Nong Som Level & Achievements, Wardrobe Coins, PWA & Reminder
+   ====================================================== */
+.main-container.stats-tab-grid {
+  grid-template-columns: minmax(0, 1.28fr) minmax(0, 0.85fr);
+}
+
+@media (max-width: 860px) {
+  .main-container.stats-tab-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.level-mini-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 0.69rem;
+  font-weight: 700;
+  background: var(--surface-subtle);
+  color: var(--text-secondary);
+  border: 1px solid var(--border-strong);
+  white-space: nowrap;
+}
+
+/* Analytics Bar Charts */
+.chart-range-tabs {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 3px;
+  border-radius: 12px;
+  background: var(--surface-muted);
+  flex-shrink: 0;
+}
+
+.chart-range-btn {
+  border: none;
+  background: transparent;
+  color: var(--text-secondary);
+  padding: 5px 11px;
+  border-radius: 9px;
+  font-size: 0.75rem;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: all 0.15s ease;
+}
+
+.chart-range-btn.active {
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: 0 2px 6px rgba(36, 30, 26, 0.08);
+}
+
+[data-theme='dark'] .chart-range-btn.active {
+  background: #433a33;
+  color: #f5efe8;
+}
+
+.chart-focus-strip {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 13px;
+  border-radius: 14px;
+  background: var(--surface-subtle);
+  border: 1px solid var(--border);
+  margin-bottom: 14px;
+}
+
+.chart-focus-left {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+}
+
+.chart-focus-date {
+  font-size: 0.82rem;
+  font-weight: 700;
+  color: var(--text);
+}
+
+.chart-focus-sub {
+  font-size: 0.72rem;
+  color: var(--text-muted);
+}
+
+.chart-focus-right {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 1px;
+  flex-shrink: 0;
+}
+
+.chart-focus-right strong {
+  font-size: 1.05rem;
+  font-weight: 800;
+  color: var(--text);
+  line-height: 1.15;
+}
+
+.chart-focus-delta {
+  font-size: 0.7rem;
+  font-weight: 700;
+  color: var(--text-muted);
+}
+
+.chart-focus-delta.safe {
+  color: var(--safe);
+}
+
+.chart-focus-delta.over {
+  color: var(--danger);
+}
+
+.chart-canvas-wrap {
+  position: relative;
+  height: 186px;
+  padding-top: 8px;
+  margin-bottom: 14px;
+}
+
+.chart-ref-line {
+  position: absolute;
+  left: 0;
+  right: 0;
+  border-top: 1.5px dashed rgba(232, 111, 58, 0.45);
+  pointer-events: none;
+  z-index: 1;
+}
+
+.chart-ref-label {
+  position: absolute;
+  left: 0;
+  top: -17px;
+  font-size: 0.65rem;
+  font-weight: 700;
+  color: var(--primary);
+  background: var(--surface);
+  padding: 0 5px;
+  border-radius: 6px;
+}
+
+.chart-bars-grid {
+  position: relative;
+  z-index: 2;
+  height: 100%;
+  display: grid;
+  gap: 6px;
+  align-items: end;
+}
+
+.chart-bars-grid.cols-7 {
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+}
+
+.chart-bars-grid.cols-4 {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+.chart-bars-grid.cols-5 {
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+}
+
+.chart-bar-col {
+  height: 100%;
+  border: none;
+  background: transparent;
+  padding: 2px 2px 0;
+  border-radius: 12px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 6px;
+  cursor: pointer;
+  transition: background 0.14s ease;
+}
+
+.chart-bar-col:hover,
+.chart-bar-col.selected {
+  background: var(--surface-subtle);
+}
+
+.chart-bar-track {
+  flex: 1;
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 3px;
+  min-height: 0;
+}
+
+.chart-bar-val {
+  font-size: 0.65rem;
+  font-weight: 700;
+  color: var(--text-muted);
+  line-height: 1;
+  min-height: 11px;
+  white-space: nowrap;
+}
+
+.chart-bar-col.selected .chart-bar-val.visible {
+  color: var(--text);
+}
+
+.chart-bar-fill {
+  width: 100%;
+  max-width: 34px;
+  border-radius: 9px 9px 4px 4px;
+  background: var(--border-strong);
+  transition: height 0.3s cubic-bezier(0.22, 1, 0.36, 1), transform 0.15s ease;
+}
+
+.chart-bar-col.selected .chart-bar-fill {
+  transform: scaleX(1.06);
+  box-shadow: 0 4px 12px rgba(36, 30, 26, 0.14);
+}
+
+.chart-bar-fill.status-empty {
+  background: var(--surface-muted);
+  opacity: 0.8;
+}
+
+.chart-bar-fill.status-saved {
+  background: linear-gradient(180deg, #43b58b 0%, #2a8565 100%);
+}
+
+.chart-bar-fill.status-over {
+  background: linear-gradient(180deg, #ef6c77 0%, #d64550 100%);
+}
+
+.chart-bar-fill.status-treat {
+  background: linear-gradient(180deg, #f59763 0%, #e86f3a 100%);
+}
+
+.chart-bar-label {
+  font-size: 0.7rem;
+  font-weight: 600;
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+
+.chart-bar-label.is-today,
+.chart-bar-col.selected .chart-bar-label {
+  color: var(--text);
+  font-weight: 700;
+}
+
+/* Month-over-Month Comparison Box */
+.mom-compare-box {
+  padding: 13px 14px;
+  border-radius: 16px;
+  background: var(--surface-subtle);
+  border: 1px solid var(--border);
+}
+
+.mom-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-bottom: 10px;
+}
+
+.mom-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: var(--text);
+}
+
+.mom-delta-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 3px 9px;
+  border-radius: 999px;
+  font-size: 0.7rem;
+  font-weight: 700;
+}
+
+.mom-delta-pill.safe {
+  background: var(--safe-bg);
+  color: var(--safe);
+  border: 1px solid var(--safe-border);
+}
+
+.mom-delta-pill.danger {
+  background: var(--danger-bg);
+  color: var(--danger);
+  border: 1px solid var(--danger-border);
+}
+
+.mom-delta-pill.neutral {
+  background: var(--surface);
+  color: var(--text-secondary);
+  border: 1px solid var(--border);
+}
+
+.mom-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+
+.mom-metric {
+  padding: 10px 11px;
+  border-radius: 12px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.mom-metric-label {
+  font-size: 0.7rem;
+  font-weight: 600;
+  color: var(--text-muted);
+}
+
+.mom-metric-value {
+  font-size: 1.15rem;
+  font-weight: 800;
+  color: var(--text);
+  line-height: 1.2;
+}
+
+.mom-metric-value span {
+  font-size: 0.74rem;
+  font-weight: 600;
+  color: var(--text-muted);
+}
+
+.mom-metric-value.muted {
+  color: var(--text-muted);
+}
+
+.mom-metric-sub {
+  font-size: 0.69rem;
+  color: var(--text-muted);
+  line-height: 1.35;
+}
+
+.mom-footnote {
+  margin-top: 9px;
+  padding-top: 8px;
+  border-top: 1px dashed var(--border);
+  font-size: 0.73rem;
+  color: var(--text-secondary);
+}
+
+/* Nong Som Level & Achievements Card */
+.level-wardrobe-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 6px 11px;
+  border-radius: 999px;
+  border: 1px solid #f3be9e;
+  background: var(--primary-tint);
+  color: var(--primary);
+  font-size: 0.75rem;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+  flex-shrink: 0;
+  transition: all 0.15s ease;
+}
+
+.level-wardrobe-btn:hover {
+  background: var(--primary);
+  border-color: var(--primary);
+  color: #ffffff;
+}
+
+[data-theme='dark'] .level-wardrobe-btn {
+  border-color: rgba(240, 131, 79, 0.42);
+}
+
+.level-hero-box {
+  padding: 13px 14px;
+  border-radius: 16px;
+  background: var(--surface-subtle);
+  border: 1px solid var(--border);
+  margin-bottom: 14px;
+}
+
+.level-hero-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-bottom: 9px;
+}
+
+.level-badge-group {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.level-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: var(--primary);
+  color: #ffffff;
+  font-size: 0.73rem;
+  font-weight: 800;
+}
+
+.level-title {
+  font-size: 0.9rem;
+  font-weight: 700;
+  color: var(--text);
+}
+
+.level-coin-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  font-size: 0.76rem;
+  font-weight: 700;
+  color: var(--text);
+}
+
+.level-xp-track {
+  height: 8px;
+  border-radius: 999px;
+  background: var(--surface-muted);
+  overflow: hidden;
+  margin-bottom: 7px;
+}
+
+.level-xp-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #f59763 0%, #e86f3a 100%);
+  transition: width 0.35s ease;
+}
+
+.level-xp-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  font-size: 0.72rem;
+  color: var(--text-muted);
+  font-weight: 600;
+}
+
+.achievements-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 0.76rem;
+  font-weight: 700;
+  color: var(--text-secondary);
+  margin-bottom: 9px;
+}
+
+.achievements-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.achievement-tile {
+  padding: 10px;
+  border-radius: 14px;
+  border: 1px solid var(--border);
+  background: var(--surface-subtle);
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+
+.achievement-tile.unlocked {
+  background: var(--safe-bg);
+  border-color: var(--safe-border);
+}
+
+.achievement-tile.locked {
+  opacity: 0.72;
+}
+
+.achievement-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+  margin-bottom: 2px;
+}
+
+.achievement-emoji {
+  font-size: 1.15rem;
+  line-height: 1;
+}
+
+.achievement-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 2px 6px;
+  border-radius: 999px;
+  font-size: 0.63rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.achievement-status.done {
+  background: var(--safe);
+  color: #ffffff;
+}
+
+.achievement-status.reward {
+  background: var(--surface);
+  color: var(--primary);
+  border: 1px solid var(--border);
+}
+
+.achievement-name {
+  font-size: 0.76rem;
+  font-weight: 700;
+  color: var(--text);
+  line-height: 1.25;
+}
+
+.achievement-desc {
+  font-size: 0.67rem;
+  color: var(--text-muted);
+  line-height: 1.35;
+}
+
+/* Wardrobe Coins Bar */
+.wardrobe-coin-bar {
+  display: flex;
+  justify-content: center;
+  margin-bottom: 12px;
+}
+
+.wardrobe-coin-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 12px;
+  border-radius: 999px;
+  background: var(--primary-tint);
+  border: 1px solid #fbd3ba;
+  color: var(--text);
+  font-size: 0.76rem;
+  font-weight: 600;
+}
+
+[data-theme='dark'] .wardrobe-coin-pill {
+  border-color: rgba(240, 131, 79, 0.38);
+}
+
+.wardrobe-item.buyable {
+  border-color: #f3be9e;
+  background: var(--primary-tint);
+}
+
+.wardrobe-badge.buyable {
+  background: var(--primary);
+  color: #ffffff;
+}
+
+/* PWA Install & Daily Reminder Preferences Card */
+.pref-block {
+  padding: 12px 13px;
+  border-radius: 15px;
+  background: var(--surface-subtle);
+  border: 1px solid var(--border);
+}
+
+.pref-block + .pref-block {
+  margin-top: 10px;
+}
+
+.pref-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.pref-info {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.pref-info strong {
+  font-size: 0.83rem;
+  font-weight: 700;
+  color: var(--text);
+}
+
+.pref-info span {
+  font-size: 0.72rem;
+  color: var(--text-muted);
+  line-height: 1.4;
+}
+
+.pref-action-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 7px 11px;
+  border-radius: 11px;
+  border: 1px solid var(--border-strong);
+  background: var(--surface);
+  color: var(--text);
+  font-size: 0.75rem;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+  flex-shrink: 0;
+  transition: all 0.15s ease;
+}
+
+.pref-action-btn:hover {
+  border-color: var(--primary);
+  color: var(--primary);
+}
+
+.pref-action-btn.primary {
+  background: var(--ink-btn);
+  border-color: var(--ink-btn);
+  color: #ffffff;
+}
+
+.pref-action-btn.primary:hover {
+  background: var(--primary);
+  border-color: var(--primary);
+  color: #ffffff;
+}
+
+[data-theme='dark'] .pref-action-btn.primary {
+  background: #f5efe8;
+  border-color: #f5efe8;
+  color: #1c1815;
+}
+
+.pref-status-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  font-size: 0.72rem;
+  font-weight: 700;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.pref-status-pill.safe {
+  background: var(--safe-bg);
+  color: var(--safe);
+  border: 1px solid var(--safe-border);
+}
+
+.pwa-guide-box {
+  margin-top: 10px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: var(--surface);
+  border: 1px dashed var(--border-strong);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 0.74rem;
+  color: var(--text-secondary);
+  line-height: 1.5;
+}
+
+.reminder-controls {
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px dashed var(--border);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.reminder-time-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.76rem;
+  font-weight: 600;
+  color: var(--text-secondary);
+}
+
+.reminder-time-input {
+  padding: 5px 9px;
+  border-radius: 9px;
+  border: 1.5px solid var(--border-strong);
+  background: var(--surface);
+  color: var(--text);
+  font-size: 0.82rem;
+  font-weight: 700;
+}
+
+.reminder-note {
+  margin: 8px 0 0;
+  font-size: 0.72rem;
+  color: var(--text-muted);
+  line-height: 1.4;
+}
+
+.reminder-note.warning {
+  color: var(--tight);
+}
+
+@media (max-width: 600px) {
+  .achievements-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .mom-grid {
+    grid-template-columns: 1fr;
+  }
+}

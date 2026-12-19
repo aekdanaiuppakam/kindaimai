@@ -1,13 +1,16 @@
 import React, { useEffect } from 'react';
-import { X, Lock, Check, Sparkles } from 'lucide-react';
+import { X, Lock, Check, Sparkles, Coins } from 'lucide-react';
 import OrangeCatSvg from './OrangeCatSvg.jsx';
+import { formatBaht } from '../utils/calculator';
 
 export default function WardrobeModal({
   open,
   mood,
   accessories,
   equippedId,
+  coinBalance = 0,
   onSelect,
+  onBuyWithCoins,
   onClose
 }) {
   useEffect(() => {
@@ -48,22 +51,36 @@ export default function WardrobeModal({
         <h2 id="wardrobe-modal-title" className="auth-modal-title">
           ตู้เสื้อผ้าน้องส้ม
         </h2>
-        <p className="auth-modal-subtitle" style={{ marginBottom: 14 }}>
-          ปลดล็อกของแต่งตัวได้จากการคุมงบและจัดมื้อพิเศษสำเร็จ ({unlockedCount}/{accessories.length})
+        <p className="auth-modal-subtitle" style={{ marginBottom: 10 }}>
+          ปลดล็อกฟรีตามภารกิจ หรือใช้เหรียญอุ้งเท้าจากการจดสม่ำเสมอ ({unlockedCount}/{accessories.length})
         </p>
+
+        <div className="wardrobe-coin-bar">
+          <span className="wardrobe-coin-pill num">
+            <Coins size={14} color="#e86f3a" />
+            เหรียญอุ้งเท้าคงเหลือ: <strong>{formatBaht(coinBalance)} 🐾</strong>
+          </span>
+        </div>
 
         <div className="wardrobe-grid">
           {accessories.map((item) => {
             const isEquipped = equippedId === item.id;
+            const canBuy = !item.unlocked && item.coinCost > 0 && coinBalance >= item.coinCost;
             return (
               <button
                 key={item.id}
                 type="button"
-                disabled={!item.unlocked}
+                disabled={!item.unlocked && !canBuy}
                 className={`wardrobe-item ${isEquipped ? 'equipped' : ''} ${
-                  !item.unlocked ? 'locked' : ''
-                }`}
-                onClick={() => onSelect(item.id)}
+                  !item.unlocked && !canBuy ? 'locked' : ''
+                } ${canBuy ? 'buyable' : ''}`}
+                onClick={() => {
+                  if (item.unlocked) {
+                    onSelect(item.id);
+                  } else if (canBuy && onBuyWithCoins) {
+                    onBuyWithCoins(item.id);
+                  }
+                }}
               >
                 <div className="wardrobe-item-top">
                   <span className="wardrobe-emoji">{item.emoji}</span>
@@ -71,13 +88,17 @@ export default function WardrobeModal({
                     <span className="wardrobe-badge equipped">
                       <Check size={11} /> ใส่อยู่
                     </span>
-                  ) : !item.unlocked ? (
-                    <span className="wardrobe-badge locked">
-                      <Lock size={11} /> ล็อกอยู่
-                    </span>
-                  ) : (
+                  ) : item.unlocked ? (
                     <span className="wardrobe-badge ready">
                       <Sparkles size={11} /> ใส่เลย
+                    </span>
+                  ) : canBuy ? (
+                    <span className="wardrobe-badge buyable num">
+                      แลก {item.coinCost} 🐾
+                    </span>
+                  ) : (
+                    <span className="wardrobe-badge locked num">
+                      <Lock size={11} /> {item.coinCost} 🐾
                     </span>
                   )}
                 </div>
