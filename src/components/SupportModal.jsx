@@ -3,8 +3,7 @@ import { X, Coffee, ExternalLink, Sparkles, QrCode, Download } from 'lucide-reac
 import OrangeCatSvg from './OrangeCatSvg.jsx';
 
 export const SUPPORT_URL = 'https://buymeacoffee.com/kindaimai';
-// Flip to true once public/promptpay-qr.png is added
-export const HAS_PROMPTPAY_QR = false;
+export const HAS_PROMPTPAY_QR = true;
 export const PROMPTPAY_QR_SRC = '/promptpay-qr.png';
 
 export default function SupportModal({ open, accessory = 'none', onClose }) {
