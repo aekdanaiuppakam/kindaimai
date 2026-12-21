@@ -166,7 +166,7 @@ export default function AppPreferencesCard({
             <div className="pref-info">
               <strong style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}>
                 <Heart size={14} color="#e86f3a" />
-                เลี้ยงปลาทูน้องส้ม 🐟
+                เลี้ยงกาแฟน้องส้ม ☕
               </strong>
               <span>
                 เว็บนี้เปิดให้ใช้ฟรี 100% ไม่มีโฆษณา แวะสนับสนุนค่าเซิร์ฟเวอร์และโดเมนได้นะเหมียว
@@ -178,7 +178,7 @@ export default function AppPreferencesCard({
               className="pref-action-btn support"
               onClick={onOpenSupport}
             >
-              🐟 เลี้ยงปลาทู
+              ☕ เลี้ยงกาแฟ
             </button>
           </div>
         </div>

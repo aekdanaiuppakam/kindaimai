@@ -1507,7 +1507,7 @@ export default function App() {
                 setSupportOpen(true);
               }}
             >
-              🐟 เลี้ยงปลาทูน้องส้ม
+              ☕ เลี้ยงกาแฟน้องส้ม
             </button>
             <span aria-hidden="true">•</span>
             <a href="/privacy.html" className="footer-link">
